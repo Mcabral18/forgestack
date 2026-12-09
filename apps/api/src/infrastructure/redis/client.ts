@@ -1,4 +1,5 @@
 import { Redis } from 'ioredis';
+import { once } from 'node:events';
 
 export type RedisConnection = {
   client: Redis;
@@ -30,6 +31,10 @@ export function createRedis(options: RedisOptions): RedisConnection {
     client,
     async ping(signal) {
       signal.throwIfAborted();
+      // Right after startup (or during a reconnect) the client is not ready yet and, with the
+      // offline queue disabled, PING would fail immediately. Wait for readiness within the
+      // caller's deadline instead; an 'error' event or the abort signal rejects.
+      if (client.status !== 'ready') await once(client, 'ready', { signal });
       await client.ping();
     },
     async close() {
