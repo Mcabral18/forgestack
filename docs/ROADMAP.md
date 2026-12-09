@@ -1,10 +1,10 @@
 # ForgeStack — Learning & Implementation Roadmap
 
-| | |
-|---|---|
-| **Status** | Phase 0 (architecture & documentation) ✅ complete as of 2026-12-09. **Phases 1–8 are 📋 Proposed. Nothing implemented.** |
-| **Last reviewed** | 2026-12-09 |
-| **Parent** | [STACK.md](../STACK.md) |
+|                   |                                                                                                                           |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| **Status**        | Phase 0 (architecture & documentation) ✅ complete as of 2026-12-09. **Phases 1–8 are 📋 Proposed. Nothing implemented.** |
+| **Last reviewed** | 2026-12-09                                                                                                                |
+| **Parent**        | [STACK.md](../STACK.md)                                                                                                   |
 
 ## How to use this roadmap
 
@@ -37,7 +37,8 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 **Delivered:** `STACK.md`, `docs/ARCHITECTURE.md`, `docs/SECURITY.md`, `docs/PERFORMANCE.md`, `docs/ROADMAP.md`, `README.md`, `CLAUDE.md`.
 
 **Open decisions before Phase 1** (need owner approval, see [STACK.md §2.3](../STACK.md#23-additions-that-need-approval-)):
-- [ ] pnpm workspaces (vs npm workspaces)
+
+- [x] pnpm workspaces: approved 2026-12-09
 - [ ] Nodemailer + Mailpit (needed by Phase 2)
 - [ ] Testing Library + jsdom (frontend tests)
 - [ ] Caddy vs nginx (needed by Phase 7)
@@ -46,13 +47,16 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 
 ---
 
-## Phase 1 — Foundation
+## Phase 1 — Foundation 🟡
+
+> **Status:** code complete on branch `feat/phase-1-foundation`. Items marked [x] are verified by tests that pass locally. Items still [ ] need Docker (integration tests) or a green CI run.
 
 **Goal:** a running, linted, type-checked, tested skeleton with the database and Redis wired, and **no business features**.
 
 **Depends on:** Phase 0 and the approval of pnpm (or the npm fallback).
 
 **Deliverables**
+
 1. Monorepo: `pnpm-workspace.yaml`, `tsconfig.base.json` (strict flags from [STACK.md §18](../STACK.md#18-development-standards)), `.nvmrc` (26), `.editorconfig`, `.gitignore`, `.env.example`.
 2. Tooling: ESLint flat config (typescript-eslint strict-type-checked, module-boundary rules), Prettier, root scripts (`lint`, `typecheck`, `test`, `build`, `format:check`).
 3. `packages/shared`: Zod 4, error-code enum, response envelope schemas, pagination schemas.
@@ -64,16 +68,19 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 9. Vitest set up in both apps (projects config), with one unit test and one `app.inject()` integration test.
 
 **Acceptance criteria**
+
 - [ ] `pnpm install && docker compose up -d && pnpm dev` starts API and web from a clean clone, following README instructions only.
 - [ ] `GET /health/ready` returns 200 when Postgres and Redis are up and 503 within 1 s when either is stopped.
-- [ ] Invalid/missing env variable → process exits at startup with a clear message (not a stack trace containing values).
-- [ ] An unknown route returns the standard error envelope with `requestId`. A thrown unexpected error returns a generic 500 and logs the stack server-side only.
-- [ ] `SIGTERM` during an in-flight request: the request completes, then the process exits 0.
+- [x] Invalid/missing env variable → process exits at startup with a clear message (not a stack trace containing values). _Evidence: `test/unit/env.test.ts`, `test/unit/server-process.test.ts`._
+- [x] An unknown route returns the standard error envelope with `requestId`. A thrown unexpected error returns a generic 500 and logs the stack server-side only. _Evidence: `test/unit/app.test.ts`._
+- [ ] `SIGTERM` during an in-flight request: the request completes, then the process exits 0. _In-flight drain verified locally (`app.test.ts`). The process-level SIGTERM test runs only on Linux CI._
 - [ ] The app connects to Postgres as `forgestack_app`, which **cannot** run `CREATE TABLE` (asserted by a test).
 - [ ] `docker compose ps` shows DB/Redis ports bound to `127.0.0.1` only.
-- [ ] CI is green. `any` lint rule active. Importing another module's repository fails lint.
+- [x] `any` lint rule active. Importing another module's repository fails lint (verified with a temporary violating file).
+- [ ] CI is green.
 
 **Exercises**
+
 - Read Fastify's lifecycle and encapsulation docs. Draw the hook order from memory and compare it with [ARCHITECTURE.md](ARCHITECTURE.md#request-lifecycle).
 - Break the env file deliberately and see how the validation error reads.
 - Use `EXPLAIN` on a trivial query to get familiar with plan output.
@@ -87,6 +94,7 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 **Depends on:** Phase 1, Nodemailer + Mailpit approval.
 
 **Deliverables**
+
 1. Tables: `sessions`, `email_verification_tokens`, `password_reset_tokens`, `outbox`, `audit_logs` (with append-only grants).
 2. Argon2id hashing service with config-driven params, `needsRehash`, a concurrency semaphore and a dummy-hash path.
 3. Session service: create/lookup/rotate/revoke, cookie handling (`@fastify/cookie`), `authenticate` hook, idle and absolute expiry.
@@ -96,6 +104,7 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 7. Audit events for all auth actions.
 
 **Acceptance criteria**
+
 - [ ] DB inspection shows no plaintext passwords or tokens: `password_hash` starts with `$argon2id$`, and token columns hold SHA-256 hashes.
 - [ ] Register/resend/reset-request return identical status and body for existing vs new emails (test).
 - [ ] Login with a wrong password and with an unknown email returns the same 401 body (test).
@@ -109,9 +118,10 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 - [ ] **Argon2 parameters benchmarked** and recorded in `perf/results/argon2-params.md`.
 
 **Exercises**
+
 - Measure Argon2 hash time for several `(m, t, p)` combinations and plot time vs memory.
 - Explain in your own words why the session token is hashed in the DB, and what an attacker with a DB dump can and cannot do.
-- Implement and then *break* the timing equalization. Measure the difference with a script.
+- Implement and then _break_ the timing equalization. Measure the difference with a script.
 
 ---
 
@@ -122,6 +132,7 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 **Depends on:** Phase 2.
 
 **Deliverables**
+
 1. CSRF plugin (Fetch Metadata + Origin + synchronizer token + JSON-only).
 2. `@fastify/rate-limit` with Redis store and the policy table (fail-closed on auth routes).
 3. `@fastify/helmet` headers. SPA CSP defined for the production build (`vite preview` config + proxy config draft).
@@ -132,6 +143,7 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 8. CI: dependency audit + secret scanning (pending approval).
 
 **Acceptance criteria**
+
 - [ ] All CSRF test cases pass (missing token, wrong token, foreign Origin, cross-site Fetch-Metadata, text/plain).
 - [ ] Rate-limit tests pass, including Redis-down fail-closed behaviour for auth routes.
 - [ ] Every non-public route returns 401 without a session (auto-enumerated test).
@@ -140,6 +152,7 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 - [ ] ASVS checklist exists, with evidence links for each "met" item.
 
 **Exercises**
+
 - Build a tiny attacker page on another port that tries a CSRF POST. Observe each defence layer block it by disabling the layers one at a time in a branch.
 - Read the OWASP Top 10 (2025) and map each category to a ForgeStack control or a documented gap.
 
@@ -152,6 +165,7 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 **Depends on:** Phase 3 (authorization framework, CSRF, rate limits).
 
 **Deliverables**
+
 1. Tables + indexes: `projects`, `project_members`, `tasks` (with generated `search` tsvector), `notifications` ([ARCHITECTURE.md → Database relationships](ARCHITECTURE.md#database-relationships)).
 2. Projects CRUD + archive. Member management (invite an existing user by email; role ≤ own; single-owner invariant; ownership transfer).
 3. Tasks CRUD with optimistic concurrency, assignee validation, filters (status, assignee, priority, due range), sort enum, full-text search, keyset pagination.
@@ -162,6 +176,7 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 8. Frontend: project list/detail, task board/list with filters + infinite/cursor pagination, task editor, members screen, notifications dropdown, dashboard, admin pages. Loading, error and empty states everywhere.
 
 **Acceptance criteria**
+
 - [ ] **IDOR matrix test** passes for every project/task/member/notification endpoint × every role (including non-member → 404).
 - [ ] Mass assignment attempts rejected (strict schemas) (tests).
 - [ ] The last owner cannot be removed or demoted. Admins cannot grant `owner` (tests).
@@ -172,6 +187,7 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 - [ ] OpenAPI documents every endpoint with auth requirements and error responses.
 
 **Exercises**
+
 - Write the task-list query by hand in SQL first, `EXPLAIN` it, then express it in Drizzle and compare the generated SQL.
 - Implement offset pagination too, benchmark deep pages vs keyset on the M dataset, and record the results.
 - (Advanced) Prototype Postgres Row-Level Security for `tasks` in a branch and write an ADR on whether to adopt it.
@@ -185,6 +201,7 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 **Depends on:** Phase 4 (realistic endpoints). The seed + k6 smoke from Phase 6 can be started here.
 
 **Deliverables**
+
 1. `perf/seed.ts` (S/M/L datasets, deterministic).
 2. **Baseline** k6 runs (read-heavy, db-heavy) **before** any caching, recorded in `perf/results/`.
 3. `pg_stat_statements` review. Index adjustments with `EXPLAIN (ANALYZE, BUFFERS)` evidence.
@@ -195,6 +212,7 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 8. Re-run the scenarios after the changes. Write a before/after comparison.
 
 **Acceptance criteria**
+
 - [ ] Baseline and post-optimization results exist for the same scenarios, environment and dataset.
 - [ ] Every cache added has a measured benefit (hit ratio and latency delta) recorded. Caches without benefit are removed.
 - [ ] Redis stopped mid-test → API keeps serving reads from Postgres (latency rises, error rate stays < 1 %, excluding fail-closed auth).
@@ -202,6 +220,7 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 - [ ] Each added index is justified by a recorded plan. No unused indexes remain on hot tables.
 
 **Exercises**
+
 - Cause a cache stampede deliberately (expire a hot key under load) and observe DB load with and without single-flight.
 - Compare Zod serializer vs `fast-json-stringify` for a 100-item list with autocannon.
 - Read about Little's law and predict the pool size, then verify experimentally.
@@ -215,6 +234,7 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 **Depends on:** Phases 4–5.
 
 **Deliverables**
+
 1. Coverage gaps closed (targets in [STACK.md §15](../STACK.md#15-testing-strategy)). Security test suite complete per [SECURITY.md](SECURITY.md#security-testing).
 2. Full k6 suite: smoke (CI with thresholds), read-heavy, write-heavy, db-heavy, cache hit/miss, auth, stress/spike, soak.
 3. OpenTelemetry: NodeSDK bootstrap, `@fastify/otel`, pg/ioredis/http/pino/runtime instrumentations, OTLP exporter, trace IDs in logs, custom metrics (cache, pool, outbox, rate limits).
@@ -223,6 +243,7 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 6. Performance targets table updated with **measured** values and links.
 
 **Acceptance criteria**
+
 - [ ] One trace for a task update shows proxy/API → pg → redis spans with correct parent/child relations, and the log line carries the same `traceId`.
 - [ ] Dashboards show RPS, p95/p99, error rate, event-loop delay, pool waiting and cache hit ratio during a k6 run.
 - [ ] Soak test (≥ 1 h) shows no unbounded memory growth (RSS trend documented).
@@ -230,6 +251,7 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 - [ ] PERFORMANCE.md targets are either met (with evidence) or revised with a written explanation.
 
 **Exercises**
+
 - Introduce a deliberate N+1 in a branch and find it using only traces.
 - Block the event loop for 200 ms in a handler and observe it in the event-loop delay histogram.
 
@@ -242,6 +264,7 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 **Depends on:** Phase 6, reverse-proxy approval.
 
 **Deliverables**
+
 1. Production Dockerfiles: multi-stage, same libc build→runtime, non-root, read-only FS, minimal runtime image, pinned digests, image scanning in CI.
 2. `docker-compose.prod.yml`: proxy (TLS, static SPA, CSP, HSTS), api ×2, worker, migrate job, postgres, redis on an internal network with **no published DB/Redis ports**, resource limits, restart policies, healthchecks.
 3. Secrets via Docker secrets / `*_FILE`. Separate prod credentials. Rotation runbook rehearsed.
@@ -251,6 +274,7 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 7. Incident runbooks from [SECURITY.md](SECURITY.md#incident-response-basics) tested.
 
 **Acceptance criteria**
+
 - [ ] Mozilla Observatory / securityheaders-style check passes (A grade or documented exceptions). SSL Labs grade A for TLS.
 - [ ] An external port scan of the host shows only 80/443 open.
 - [ ] A container runs as non-root. Attempting to write to the root FS fails.
@@ -259,6 +283,7 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 - [ ] Rotating the DB password with the runbook causes no outage.
 
 **Exercises**
+
 - Run a "game day": leak a fake secret into a branch and follow the incident playbook end to end.
 - Compare Caddy and nginx configs for the same security headers.
 
@@ -271,6 +296,7 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 **Depends on:** Phase 7 (secret management for the encryption key). Approval of `otplib`.
 
 **Acceptance criteria (summary)**
+
 - [ ] TOTP enrolment with QR code. Secret encrypted at rest. 10 hashed recovery codes.
 - [ ] Login requires the second factor when enabled, using an intermediate "MFA pending" state that is **not** a full session.
 - [ ] MFA verification rate-limited. Enable/disable requires step-up and rotates the session. Audit + email notice.

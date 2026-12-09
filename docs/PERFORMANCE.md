@@ -1,10 +1,10 @@
 # ForgeStack — Performance
 
-| | |
-|---|---|
-| **Status** | 📋 Proposed. **No benchmark has been run. No performance results exist yet.** All numbers below are *targets*, not measurements. |
-| **Last reviewed** | 2026-12-09 |
-| **Parent** | [STACK.md §14](../STACK.md#14-performance-standards) |
+|                   |                                                                                                                                  |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| **Status**        | 📋 Proposed. **No benchmark has been run. No performance results exist yet.** All numbers below are _targets_, not measurements. |
+| **Last reviewed** | 2026-12-09                                                                                                                       |
+| **Parent**        | [STACK.md §14](../STACK.md#14-performance-standards)                                                                             |
 
 > **Golden rule:** never claim ForgeStack is fast without a recorded measurement in `perf/results/`. Targets are hypotheses to validate against the actual hardware, hosting environment and workload.
 
@@ -51,20 +51,20 @@ The design levers, in order of expected impact:
 
 ## Fastify and Node.js practices
 
-| Practice | Rule |
-|---|---|
-| Schemas | Every route declares request **and** response schemas. Response schemas filter fields and enable fast serialization (see [STACK.md §7.4](../STACK.md#74-validation-and-serialization-decision)). |
-| Middleware | No Express-compat middleware (`@fastify/express`, `middie`). Use Fastify hooks only. Register plugins only where needed (encapsulation keeps hooks off unrelated routes). |
-| Handlers | Thin. Avoid spreading/cloning large objects. Return the DB row shape the schema expects (Drizzle select with explicit columns) instead of re-mapping. |
-| Logging | One log line per request (Fastify default). No `debug` logs in hot paths in production. Pino writes asynchronously to stdout. |
-| Async | No `*Sync` calls in request paths. `await` in loops only when sequential dependency exists. Otherwise batch. |
-| Concurrency | Fan-out over user-supplied collections uses a bounded helper (for example a limit of 5). |
-| CPU work | Move to `worker_threads` (`piscina`-style pool ❓) only when a profile shows > 10 ms sync work per request. |
-| Event loop | `@fastify/under-pressure` with `maxEventLoopDelay: 1000` ms (shed load) and metrics via `monitorEventLoopDelay`. |
-| Timeouts | See [STACK.md §7.2](../STACK.md#72-fastify-configuration-baseline). |
-| Shutdown | Graceful (drain in-flight requests). |
-| Process model | One Node process per container. Scale with replicas (not `cluster`). Set container CPU limits and size `UV_THREADPOOL_SIZE` accordingly. |
-| `UV_THREADPOOL_SIZE` | Default 4. Set it explicitly (for example 8) after benchmarking Argon2 + DNS + fs contention. |
+| Practice             | Rule                                                                                                                                                                                             |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Schemas              | Every route declares request **and** response schemas. Response schemas filter fields and enable fast serialization (see [STACK.md §7.4](../STACK.md#74-validation-and-serialization-decision)). |
+| Middleware           | No Express-compat middleware (`@fastify/express`, `middie`). Use Fastify hooks only. Register plugins only where needed (encapsulation keeps hooks off unrelated routes).                        |
+| Handlers             | Thin. Avoid spreading/cloning large objects. Return the DB row shape the schema expects (Drizzle select with explicit columns) instead of re-mapping.                                            |
+| Logging              | One log line per request (Fastify default). No `debug` logs in hot paths in production. Pino writes asynchronously to stdout.                                                                    |
+| Async                | No `*Sync` calls in request paths. `await` in loops only when sequential dependency exists. Otherwise batch.                                                                                     |
+| Concurrency          | Fan-out over user-supplied collections uses a bounded helper (for example a limit of 5).                                                                                                         |
+| CPU work             | Move to `worker_threads` (`piscina`-style pool ❓) only when a profile shows > 10 ms sync work per request.                                                                                      |
+| Event loop           | `@fastify/under-pressure` with `maxEventLoopDelay: 1000` ms (shed load) and metrics via `monitorEventLoopDelay`.                                                                                 |
+| Timeouts             | See [STACK.md §7.2](../STACK.md#72-fastify-configuration-baseline).                                                                                                                              |
+| Shutdown             | Graceful (drain in-flight requests).                                                                                                                                                             |
+| Process model        | One Node process per container. Scale with replicas (not `cluster`). Set container CPU limits and size `UV_THREADPOOL_SIZE` accordingly.                                                         |
+| `UV_THREADPOOL_SIZE` | Default 4. Set it explicitly (for example 8) after benchmarking Argon2 + DNS + fs contention.                                                                                                    |
 
 ---
 
@@ -87,24 +87,24 @@ Argon2id is intentionally expensive, which makes it the most important performan
 
 ### Index plan (initial, derived from known query patterns)
 
-| Table | Index | Serves query |
-|---|---|---|
-| `users` | `UNIQUE (email)` | Login, registration |
-| `sessions` | `UNIQUE (token_hash)` | Session lookup |
-| `sessions` | `(user_id)` | List / revoke user sessions |
-| `sessions` | `(absolute_expires_at)` | Cleanup job |
-| `*_tokens` | `UNIQUE (token_hash)`, `(user_id) WHERE used_at IS NULL` | Token consumption, supersession |
-| `project_members` | `PRIMARY KEY (project_id, user_id)` | Permission check |
-| `project_members` | `(user_id, project_id) INCLUDE (role)` | "My projects" list, covering |
-| `project_members` | `UNIQUE (project_id) WHERE role = 'owner'` | Single-owner invariant |
-| `tasks` | `(project_id, status, created_at DESC, id DESC)` | Project task list filtered by status, keyset |
-| `tasks` | `(project_id, created_at DESC, id DESC)` | Project task list without status filter |
-| `tasks` | `(assignee_id, status, due_date) WHERE assignee_id IS NOT NULL` | "My tasks", dashboard |
-| `tasks` | `GIN (search)` where `search` = `to_tsvector('simple', title || ' ' || coalesce(description,''))` stored generated column | Full-text search |
-| `notifications` | `(user_id, created_at DESC, id DESC)` | Notification feed |
-| `notifications` | `(user_id) WHERE read_at IS NULL` | Unread count |
-| `audit_logs` | `(actor_id, created_at DESC)`, `(resource_type, resource_id, created_at DESC)` | Admin queries |
-| `outbox` | `(available_at, id) WHERE status = 'pending'` | Worker claim |
+| Table             | Index                                                                          | Serves query                                 |
+| ----------------- | ------------------------------------------------------------------------------ | -------------------------------------------- |
+| `users`           | `UNIQUE (email)`                                                               | Login, registration                          |
+| `sessions`        | `UNIQUE (token_hash)`                                                          | Session lookup                               |
+| `sessions`        | `(user_id)`                                                                    | List / revoke user sessions                  |
+| `sessions`        | `(absolute_expires_at)`                                                        | Cleanup job                                  |
+| `*_tokens`        | `UNIQUE (token_hash)`, `(user_id) WHERE used_at IS NULL`                       | Token consumption, supersession              |
+| `project_members` | `PRIMARY KEY (project_id, user_id)`                                            | Permission check                             |
+| `project_members` | `(user_id, project_id) INCLUDE (role)`                                         | "My projects" list, covering                 |
+| `project_members` | `UNIQUE (project_id) WHERE role = 'owner'`                                     | Single-owner invariant                       |
+| `tasks`           | `(project_id, status, created_at DESC, id DESC)`                               | Project task list filtered by status, keyset |
+| `tasks`           | `(project_id, created_at DESC, id DESC)`                                       | Project task list without status filter      |
+| `tasks`           | `(assignee_id, status, due_date) WHERE assignee_id IS NOT NULL`                | "My tasks", dashboard                        |
+| `tasks`           | `GIN (search)` where `search` = `to_tsvector('simple', title                   |                                              | ' ' |     | coalesce(description,''))` stored generated column | Full-text search |
+| `notifications`   | `(user_id, created_at DESC, id DESC)`                                          | Notification feed                            |
+| `notifications`   | `(user_id) WHERE read_at IS NULL`                                              | Unread count                                 |
+| `audit_logs`      | `(actor_id, created_at DESC)`, `(resource_type, resource_id, created_at DESC)` | Admin queries                                |
+| `outbox`          | `(available_at, id) WHERE status = 'pending'`                                  | Worker claim                                 |
 
 **Rules**
 
@@ -116,20 +116,20 @@ Argon2id is intentionally expensive, which makes it the most important performan
 
 ### Query rules
 
-| Rule | How |
-|---|---|
-| No `SELECT *` | Drizzle `db.select({ id: tasks.id, title: tasks.title, … })` with explicit columns per use case |
-| No N+1 | Joins, `inArray` batch loading (`getUsersByIds`), or Drizzle relational queries (single SQL with JSON aggregation). Integration tests can assert a query count via a pg instrumentation hook. |
-| Pagination | **Keyset**: `WHERE (created_at, id) < ($cursorCreatedAt, $cursorId) ORDER BY created_at DESC, id DESC LIMIT $limit + 1` (fetch one extra row to compute `hasMore`). `OFFSET` only for small admin tables. |
-| Counts | Avoid `COUNT(*)` on big lists. Dashboard aggregates use grouped counts over indexed columns and are cached. |
-| Round trips | Use `INSERT … RETURNING`, `UPDATE … RETURNING`, CTEs for multi-step reads, Redis pipelining. |
-| Transactions | Short. No network calls (SMTP, HTTP) inside a transaction. Use the outbox. |
-| Locks | `SELECT … FOR UPDATE` only on rows being modified. Optimistic concurrency (`version`) for user edits. |
+| Rule                | How                                                                                                                                                                                                               |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No `SELECT *`       | Drizzle `db.select({ id: tasks.id, title: tasks.title, … })` with explicit columns per use case                                                                                                                   |
+| No N+1              | Joins, `inArray` batch loading (`getUsersByIds`), or Drizzle relational queries (single SQL with JSON aggregation). Integration tests can assert a query count via a pg instrumentation hook.                     |
+| Pagination          | **Keyset**: `WHERE (created_at, id) < ($cursorCreatedAt, $cursorId) ORDER BY created_at DESC, id DESC LIMIT $limit + 1` (fetch one extra row to compute `hasMore`). `OFFSET` only for small admin tables.         |
+| Counts              | Avoid `COUNT(*)` on big lists. Dashboard aggregates use grouped counts over indexed columns and are cached.                                                                                                       |
+| Round trips         | Use `INSERT … RETURNING`, `UPDATE … RETURNING`, CTEs for multi-step reads, Redis pipelining.                                                                                                                      |
+| Transactions        | Short. No network calls (SMTP, HTTP) inside a transaction. Use the outbox.                                                                                                                                        |
+| Locks               | `SELECT … FOR UPDATE` only on rows being modified. Optimistic concurrency (`version`) for user edits.                                                                                                             |
 | Prepared statements | `pg` reuses named statements only when a `name` is provided. Evaluate named prepared statements for the hottest queries after measurement (note: incompatible with PgBouncer transaction mode in older versions). |
 
 ### Connection pooling
 
-- Pool size per process starts at **10**. Little's law: needed connections ≈ throughput × average DB time (for example 1,000 req/s × 3 ms ≈ 3 busy connections). Larger pools usually *hurt* (contention, memory).
+- Pool size per process starts at **10**. Little's law: needed connections ≈ throughput × average DB time (for example 1,000 req/s × 3 ms ≈ 3 busy connections). Larger pools usually _hurt_ (contention, memory).
 - Monitor `pool.totalCount`, `idleCount` and `waitingCount`. A sustained `waitingCount > 0` means the pool is undersized or queries are too slow. Investigate queries first.
 - `connectionTimeoutMillis: 2000`, so the app fails fast instead of queueing forever.
 - PgBouncer only when replicas × pool size approaches `max_connections`.
@@ -138,11 +138,11 @@ Argon2id is intentionally expensive, which makes it the most important performan
 
 `perf/seed.ts` (Phase 5) generates deterministic data at three scales:
 
-| Scale | Users | Projects | Members/project | Tasks |
-|---|---|---|---|---|
-| S | 1k | 500 | 5 | 50k |
-| M | 10k | 5k | 8 | 1M |
-| L | 100k | 50k | 10 | 10M (optional, disk permitting) |
+| Scale | Users | Projects | Members/project | Tasks                           |
+| ----- | ----- | -------- | --------------- | ------------------------------- |
+| S     | 1k    | 500      | 5               | 50k                             |
+| M     | 10k   | 5k       | 8               | 1M                              |
+| L     | 100k  | 50k      | 10              | 10M (optional, disk permitting) |
 
 Skewed distributions (some projects with 50k+ tasks) expose bad plans.
 
@@ -179,13 +179,13 @@ write(projectId):
 
 ### HTTP caching
 
-| Resource | Header |
-|---|---|
-| Hashed static assets (`/assets/*-[hash].js`) | `Cache-Control: public, max-age=31536000, immutable` |
-| `index.html` | `Cache-Control: no-cache` |
-| Authenticated API JSON | `Cache-Control: private, no-store` (default) |
-| Selected safe reads (later) | `private, no-cache` + `ETag` (weak, based on `version`/`updated_at`) → `304` |
-| `/auth/*` | `no-store` always |
+| Resource                                     | Header                                                                       |
+| -------------------------------------------- | ---------------------------------------------------------------------------- |
+| Hashed static assets (`/assets/*-[hash].js`) | `Cache-Control: public, max-age=31536000, immutable`                         |
+| `index.html`                                 | `Cache-Control: no-cache`                                                    |
+| Authenticated API JSON                       | `Cache-Control: private, no-store` (default)                                 |
+| Selected safe reads (later)                  | `private, no-cache` + `ETag` (weak, based on `version`/`updated_at`) → `304` |
+| `/auth/*`                                    | `no-store` always                                                            |
 
 ---
 
@@ -202,14 +202,14 @@ write(projectId):
 
 ## Frontend performance
 
-| Practice | Target |
-|---|---|
-| Route-level code splitting (`lazy`) | Initial JS ≤ 200 KiB gzipped (provisional) |
-| Prefetch on hover/intent for main navigation | — |
-| TanStack Query `staleTime` tuned per query; `placeholderData: keepPreviousData` for paginated lists | No loading flashes when paging |
-| Virtualize lists > 200 rows (❓ `@tanstack/react-virtual`) | Only if needed |
-| Web Vitals (LCP ≤ 2.5 s, INP ≤ 200 ms, CLS ≤ 0.1 on mid-range mobile) | Measured with Lighthouse CI ❓ or the web-vitals library |
-| Bundle analysis (`vite build` + `rollup-plugin-visualizer` ❓) in CI artifact | Watch for regressions |
+| Practice                                                                                            | Target                                                   |
+| --------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Route-level code splitting (`lazy`)                                                                 | Initial JS ≤ 200 KiB gzipped (provisional)               |
+| Prefetch on hover/intent for main navigation                                                        | —                                                        |
+| TanStack Query `staleTime` tuned per query; `placeholderData: keepPreviousData` for paginated lists | No loading flashes when paging                           |
+| Virtualize lists > 200 rows (❓ `@tanstack/react-virtual`)                                          | Only if needed                                           |
+| Web Vitals (LCP ≤ 2.5 s, INP ≤ 200 ms, CLS ≤ 0.1 on mid-range mobile)                               | Measured with Lighthouse CI ❓ or the web-vitals library |
+| Bundle analysis (`vite build` + `rollup-plugin-visualizer` ❓) in CI artifact                       | Watch for regressions                                    |
 
 ---
 
@@ -228,31 +228,31 @@ write(projectId):
 
 ### Scenarios (`perf/scenarios/*.js`)
 
-| Scenario | Mix | Purpose |
-|---|---|---|
-| `smoke` | 1–2 VUs, 1 min, all endpoints | CI sanity, thresholds catch gross regressions |
-| `read-heavy` | 90 % reads (task lists, project list, dashboard), 10 % writes | Typical usage |
-| `write-heavy` | 30 % reads, 70 % creates/updates | Write path, index cost, cache invalidation churn |
-| `db-heavy` | Search + filtered lists on the L dataset with cache disabled | Index and query plan quality |
-| `cache-hit` vs `cache-miss` | Same read mix, with warm cache vs `FLUSHDB` + cache disabled | Quantify cache benefit and fallback cost |
-| `auth` | Login at increasing arrival rates (rate limits disabled for the test environment only) | Argon2 capacity, semaphore behaviour |
-| `stress` / `spike` | Ramp to 2–3× target, then sudden spikes | Find the knee, verify load shedding (503) instead of collapse |
-| `soak` | Target load for 1–2 h | Memory leaks, pool exhaustion, latency drift |
+| Scenario                    | Mix                                                                                    | Purpose                                                       |
+| --------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `smoke`                     | 1–2 VUs, 1 min, all endpoints                                                          | CI sanity, thresholds catch gross regressions                 |
+| `read-heavy`                | 90 % reads (task lists, project list, dashboard), 10 % writes                          | Typical usage                                                 |
+| `write-heavy`               | 30 % reads, 70 % creates/updates                                                       | Write path, index cost, cache invalidation churn              |
+| `db-heavy`                  | Search + filtered lists on the L dataset with cache disabled                           | Index and query plan quality                                  |
+| `cache-hit` vs `cache-miss` | Same read mix, with warm cache vs `FLUSHDB` + cache disabled                           | Quantify cache benefit and fallback cost                      |
+| `auth`                      | Login at increasing arrival rates (rate limits disabled for the test environment only) | Argon2 capacity, semaphore behaviour                          |
+| `stress` / `spike`          | Ramp to 2–3× target, then sudden spikes                                                | Find the knee, verify load shedding (503) instead of collapse |
+| `soak`                      | Target load for 1–2 h                                                                  | Memory leaks, pool exhaustion, latency drift                  |
 
 ### Metrics recorded per run
 
-| Metric | Source |
-|---|---|
-| Avg, p50, p95, p99, max latency per endpoint group | k6 `http_req_duration` (tagged by `name`) |
-| Requests per second (achieved vs offered) | k6 `http_reqs`, `dropped_iterations` |
-| Error rate (non-2xx excluding expected 429) | k6 checks |
-| Server-side request duration | OTel `http.server.request.duration` |
-| DB query latency (mean/p95 per statement), calls | `pg_stat_statements` (reset before run) |
-| Redis latency | OTel ioredis spans/metrics, `redis-cli --latency` |
-| CPU and memory (RSS, heap) | `docker stats` / cAdvisor / OTel runtime metrics |
-| Event-loop delay p50/p99/max | `runtime-node` instrumentation (`perf_hooks.monitorEventLoopDelay`) |
-| DB pool waiting count | Custom gauge |
-| Cache hit ratio | `cache_requests_total` |
+| Metric                                             | Source                                                              |
+| -------------------------------------------------- | ------------------------------------------------------------------- |
+| Avg, p50, p95, p99, max latency per endpoint group | k6 `http_req_duration` (tagged by `name`)                           |
+| Requests per second (achieved vs offered)          | k6 `http_reqs`, `dropped_iterations`                                |
+| Error rate (non-2xx excluding expected 429)        | k6 checks                                                           |
+| Server-side request duration                       | OTel `http.server.request.duration`                                 |
+| DB query latency (mean/p95 per statement), calls   | `pg_stat_statements` (reset before run)                             |
+| Redis latency                                      | OTel ioredis spans/metrics, `redis-cli --latency`                   |
+| CPU and memory (RSS, heap)                         | `docker stats` / cAdvisor / OTel runtime metrics                    |
+| Event-loop delay p50/p99/max                       | `runtime-node` instrumentation (`perf_hooks.monitorEventLoopDelay`) |
+| DB pool waiting count                              | Custom gauge                                                        |
+| Cache hit ratio                                    | `cache_requests_total`                                              |
 
 ### Result record
 
@@ -264,7 +264,7 @@ Each run produces `perf/results/YYYY-MM-DD-<scenario>.md` from a template: envir
 export const options = {
   thresholds: {
     http_req_failed: ['rate<0.01'],
-    'http_req_duration{group:::reads}': ['p(95)<200'],   // deliberately loose on shared CI runners
+    'http_req_duration{group:::reads}': ['p(95)<200'], // deliberately loose on shared CI runners
   },
 };
 ```
@@ -277,23 +277,23 @@ CI runners are noisy. CI thresholds catch only gross regressions. Real targets a
 
 **Reference environment (to be confirmed):** a single API container limited to 2 vCPU / 1 GiB RAM, Postgres and Redis on the same private network, dataset scale **M**, warm cache unless stated. These targets are **hypotheses**. Validate them in Phase 6 and revise this table with links to the result records.
 
-| Endpoint class | p50 | p95 | p99 | Throughput goal |
-|---|---|---|---|---|
-| `GET /health/live` | ≤ 1 ms | ≤ 3 ms | ≤ 5 ms | — |
-| Authenticated read, cache hit | ≤ 8 ms | ≤ 25 ms | ≤ 50 ms | ≥ 2,000 req/s per replica |
-| Authenticated read, cache miss (indexed, ≤ 100 rows) | ≤ 15 ms | ≤ 50 ms | ≤ 100 ms | ≥ 800 req/s per replica |
-| Search (full-text, L dataset) | ≤ 30 ms | ≤ 100 ms | ≤ 200 ms | — |
-| Write (create/update task) | ≤ 20 ms | ≤ 75 ms | ≤ 150 ms | ≥ 400 req/s per replica |
-| Login (Argon2-bound) | ≤ param-dependent | ≤ 400 ms | ≤ 800 ms | Bounded by design (document the measured capacity) |
+| Endpoint class                                       | p50               | p95      | p99      | Throughput goal                                    |
+| ---------------------------------------------------- | ----------------- | -------- | -------- | -------------------------------------------------- |
+| `GET /health/live`                                   | ≤ 1 ms            | ≤ 3 ms   | ≤ 5 ms   | —                                                  |
+| Authenticated read, cache hit                        | ≤ 8 ms            | ≤ 25 ms  | ≤ 50 ms  | ≥ 2,000 req/s per replica                          |
+| Authenticated read, cache miss (indexed, ≤ 100 rows) | ≤ 15 ms           | ≤ 50 ms  | ≤ 100 ms | ≥ 800 req/s per replica                            |
+| Search (full-text, L dataset)                        | ≤ 30 ms           | ≤ 100 ms | ≤ 200 ms | —                                                  |
+| Write (create/update task)                           | ≤ 20 ms           | ≤ 75 ms  | ≤ 150 ms | ≥ 400 req/s per replica                            |
+| Login (Argon2-bound)                                 | ≤ param-dependent | ≤ 400 ms | ≤ 800 ms | Bounded by design (document the measured capacity) |
 
-| System metric | Target |
-|---|---|
-| Error rate at target load (excluding intended 429/503 shedding) | < 0.1 % |
-| Event-loop delay p99 at target load | ≤ 50 ms |
-| DB statement mean for indexed lookups | ≤ 2 ms; p95 ≤ 10 ms |
-| Redis command p99 (same network) | ≤ 2 ms |
-| API container RSS at target load | ≤ 512 MiB |
-| CPU at target load | ≤ 70 % (headroom for spikes) |
+| System metric                                                   | Target                       |
+| --------------------------------------------------------------- | ---------------------------- |
+| Error rate at target load (excluding intended 429/503 shedding) | < 0.1 %                      |
+| Event-loop delay p99 at target load                             | ≤ 50 ms                      |
+| DB statement mean for indexed lookups                           | ≤ 2 ms; p95 ≤ 10 ms          |
+| Redis command p99 (same network)                                | ≤ 2 ms                       |
+| API container RSS at target load                                | ≤ 512 MiB                    |
+| CPU at target load                                              | ≤ 70 % (headroom for spikes) |
 
 ---
 

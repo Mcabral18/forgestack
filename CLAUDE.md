@@ -7,3 +7,4 @@
 5. Every change ships with tests at the appropriate level. A feature is ✅ Implemented only when its acceptance criteria pass.
 6. Never claim performance or security properties without evidence (tests, benchmark records in `perf/results/`).
 7. When behaviour or architecture changes, update the docs and the status markers in the same change.
+8. Before committing, run: `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test` (and `pnpm test:integration` with Docker running).
