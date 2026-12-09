@@ -66,6 +66,8 @@ Do the steps in order. Values marked 🔒 are secrets: paste them only into the 
 
 ### 2. Upstash (Redis)
 
+> ✅ **Done 2026-12-09:** database `forgestack-staging` (id `4818a932-0f78-4648-acb7-21946c5548ab`, free plan), primary region **eu-central-1 (Frankfurt)**, TLS on, eviction **off**. Connected over TCP with ioredis (`rediss://`), not the REST API: verified PING and SET/GET with TTL. `REDIS_URL` is in the git-ignored `.env.staging`. The plan reports a 64 MiB memory threshold and a 250 MB disk threshold.
+
 1. Create a Redis database at <https://console.upstash.com>, region **eu-central-1 (Frankfurt)**, TLS enabled.
 2. Copy the connection string in `rediss://` form: 🔒 `REDIS_URL = rediss://default:<password>@<host>:6379`.
 
