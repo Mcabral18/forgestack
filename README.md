@@ -8,13 +8,14 @@ The application is a modular **project and task management platform**. It covers
 
 ## Documentation
 
-| Document                                     | Purpose                                                                           |
-| -------------------------------------------- | --------------------------------------------------------------------------------- |
-| [STACK.md](STACK.md)                         | **Single source of truth:** stack, versions, architecture, standards, rules       |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Diagrams, components, request lifecycle, auth flows, data model                   |
-| [docs/SECURITY.md](docs/SECURITY.md)         | Threat model, controls, session handling, security tests, incident response       |
-| [docs/PERFORMANCE.md](docs/PERFORMANCE.md)   | Performance design, DB/cache strategy, benchmark methodology, provisional targets |
-| [docs/ROADMAP.md](docs/ROADMAP.md)           | Phased plan with dependencies, acceptance criteria and exercises                  |
+| Document                                     | Purpose                                                                               |
+| -------------------------------------------- | ------------------------------------------------------------------------------------- |
+| [STACK.md](STACK.md)                         | **Single source of truth:** stack, versions, architecture, standards, rules           |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Diagrams, components, request lifecycle, auth flows, data model                       |
+| [docs/SECURITY.md](docs/SECURITY.md)         | Threat model, controls, session handling, security tests, incident response           |
+| [docs/PERFORMANCE.md](docs/PERFORMANCE.md)   | Performance design, DB/cache strategy, benchmark methodology, provisional targets     |
+| [docs/ROADMAP.md](docs/ROADMAP.md)           | Phased plan with dependencies, acceptance criteria and exercises                      |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)     | Free-tier staging: Vercel + Render + Neon + Upstash, one-time setup, auto-deploy flow |
 
 ## Stack at a glance
 
