@@ -3,20 +3,20 @@
 > **Single source of truth** for ForgeStack's technology, architecture and engineering standards.
 > Every developer and AI agent **must** read this file before making changes (see [§17 Mandatory Development Rules](#17-mandatory-development-rules)).
 
-| | |
-|---|---|
-| **Document status** | Approved baseline — architecture planning |
-| **Implementation status** | **Nothing is implemented yet.** Every feature, file and control below is a *requirement or design decision*, not existing functionality. |
-| **Last reviewed** | 2026-12-09 |
-| **Companion docs** | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/SECURITY.md](docs/SECURITY.md) · [docs/PERFORMANCE.md](docs/PERFORMANCE.md) · [docs/ROADMAP.md](docs/ROADMAP.md) |
+|                           |                                                                                                                                                                       |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Document status**       | Approved baseline — architecture planning                                                                                                                             |
+| **Implementation status** | **Nothing is implemented yet.** Every feature, file and control below is a _requirement or design decision_, not existing functionality.                              |
+| **Last reviewed**         | 2026-12-09                                                                                                                                                            |
+| **Companion docs**        | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/SECURITY.md](docs/SECURITY.md) · [docs/PERFORMANCE.md](docs/PERFORMANCE.md) · [docs/ROADMAP.md](docs/ROADMAP.md) |
 
 ### Status legend (used in all docs)
 
-| Marker | Meaning |
-|---|---|
-| 📋 **Proposed** | Decided design / requirement. Not built. |
-| 🟡 **In progress** | Partially implemented; see linked PR/issue. |
-| ✅ **Implemented** | Built, tested, and verified against its acceptance criteria. |
+| Marker                | Meaning                                                                                                 |
+| --------------------- | ------------------------------------------------------------------------------------------------------- |
+| 📋 **Proposed**       | Decided design / requirement. Not built.                                                                |
+| 🟡 **In progress**    | Partially implemented; see linked PR/issue.                                                             |
+| ✅ **Implemented**    | Built, tested, and verified against its acceptance criteria.                                            |
 | ❓ **Needs approval** | A technology or decision outside the mandatory stack; requires explicit owner authorization before use. |
 
 When something is implemented, update its marker **in the same PR** that implements it. A marker of ✅ without tests is a documentation bug.
@@ -52,29 +52,29 @@ When something is implemented, update its marker **in the same PR** that impleme
 
 **ForgeStack** is a learning-first, production-grade **project and task management platform**. It is a vehicle for practising modern full-stack engineering. It is not a commercial product. The domain was chosen because it exercises every part of the stack:
 
-| Domain capability | What it teaches |
-|---|---|
+| Domain capability                                                 | What it teaches                                                                   |
+| ----------------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | Registration, login, email verification, password reset, sessions | Secure authentication, token handling, account-enumeration defence, rate limiting |
-| Projects with members and roles | Authorization, RBAC, IDOR prevention, relational modelling |
-| Tasks with status, priority, assignee, due date | CRUD, validation, indexes, keyset pagination, search |
-| Dashboard statistics | Aggregation queries, caching, cache invalidation |
-| Notifications | Asynchronous work, the transactional outbox, read/unread indexes |
-| Audit logs | Append-only data, least-privilege DB grants, high-volume writes |
-| Account management (profile, password change, session list) | Session revocation, step-up re-authentication |
+| Projects with members and roles                                   | Authorization, RBAC, IDOR prevention, relational modelling                        |
+| Tasks with status, priority, assignee, due date                   | CRUD, validation, indexes, keyset pagination, search                              |
+| Dashboard statistics                                              | Aggregation queries, caching, cache invalidation                                  |
+| Notifications                                                     | Asynchronous work, the transactional outbox, read/unread indexes                  |
+| Audit logs                                                        | Append-only data, least-privilege DB grants, high-volume writes                   |
+| Account management (profile, password change, session list)       | Session revocation, step-up re-authentication                                     |
 
 ### Domain glossary
 
-| Term | Definition |
-|---|---|
-| **User** | A person with an account. Has a *global role*: `user` or `admin`. |
-| **Session** | A server-side record that represents an authenticated browser. The browser holds only an opaque, random identifier in an HttpOnly cookie. |
-| **Project** | A container for tasks. Owned by one user and shared with members. |
-| **Project member** | A (project, user, role) triple. Project roles: `owner`, `admin`, `member`, `viewer`. |
-| **Task** | A unit of work that belongs to exactly one project. |
-| **Notification** | A message for one user (for example "you were assigned a task"). |
-| **Audit log entry** | An immutable record of a security-relevant or business-relevant action. |
+| Term                | Definition                                                                                                                                |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| **User**            | A person with an account. Has a _global role_: `user` or `admin`.                                                                         |
+| **Session**         | A server-side record that represents an authenticated browser. The browser holds only an opaque, random identifier in an HttpOnly cookie. |
+| **Project**         | A container for tasks. Owned by one user and shared with members.                                                                         |
+| **Project member**  | A (project, user, role) triple. Project roles: `owner`, `admin`, `member`, `viewer`.                                                      |
+| **Task**            | A unit of work that belongs to exactly one project.                                                                                       |
+| **Notification**    | A message for one user (for example "you were assigned a task").                                                                          |
+| **Audit log entry** | An immutable record of a security-relevant or business-relevant action.                                                                   |
 
-### Scope boundaries (deliberately *out of scope* until explicitly added)
+### Scope boundaries (deliberately _out of scope_ until explicitly added)
 
 - Multi-tenant organizations/workspaces above projects. (The schema leaves room for them; see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#evolution-path).)
 - Real-time collaboration (WebSockets/SSE). Can be added as an exercise later.
@@ -89,66 +89,66 @@ Versions were checked against the npm registry, nodejs.org and Docker Hub on **2
 
 ### 2.1 Mandatory technologies
 
-| Layer | Technology | Pin (major/minor line) | Role |
-|---|---|---|---|
-| Runtime | **Node.js** | **26.x LTS ("Lithium")**, the Active LTS. Node 24 ("Krypton") is acceptable only as a fallback. | Server runtime, tooling |
-| Language | **TypeScript** | **6.0.x** (see [§3.2](#32-compatibility-findings)) | Static typing everywhere |
-| Frontend | **React** | 19.x | UI |
-| Frontend build | **Vite** | 8.x | Dev server, bundler |
-| Styling | **Tailwind CSS** | 4.x via `@tailwindcss/vite` | Utility-first CSS, CSS-first config |
-| Server state | **TanStack Query** | 5.x (`@tanstack/react-query`) | Fetching, caching, mutations |
-| Routing | **React Router** | 8.x (`react-router` package, data mode) | Client routing, loaders, code-splitting |
-| Validation | **Zod** | 4.x | Shared schemas (web + API) |
-| HTTP server | **Fastify** | 5.x | REST API |
-| Logging | **Pino** | 10.x (Fastify's built-in logger) | Structured JSON logs |
-| Database | **PostgreSQL** | **18.x** (see [§3.2](#32-compatibility-findings)) | Primary, authoritative data store |
-| ORM | **Drizzle ORM** + **drizzle-kit** | `drizzle-orm` 0.45.x, `drizzle-kit` 0.31.x (stable line) | Type-safe queries, migrations |
-| PG driver | **node-postgres (`pg`)** | 8.x | Connection pool used by Drizzle |
-| Cache | **Redis** | 8.x (server); **ioredis** 6.x (client) | Cache, rate limits, ephemeral data |
-| Password hashing | **Argon2id** via `argon2` | 0.45.x | Password hashing (native, prebuilt binaries) |
-| Containers | **Docker + Docker Compose** | Compose v2 spec | Local env, production images |
-| Tests | **Vitest** | 5.x | Unit and integration tests |
-| Load tests | **k6** | 1.x | Load and performance tests |
-| Observability | **OpenTelemetry** | `@opentelemetry/sdk-node`, `@fastify/otel` | Traces, metrics, log correlation |
-| CI/CD | **GitHub Actions** | — | Lint, test, scan, build |
-| API docs | **OpenAPI 3.1** via `@fastify/swagger` + `@fastify/swagger-ui` | 9.x / 6.x | Generated API documentation |
+| Layer            | Technology                                                     | Pin (major/minor line)                                                                          | Role                                         |
+| ---------------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| Runtime          | **Node.js**                                                    | **26.x LTS ("Lithium")**, the Active LTS. Node 24 ("Krypton") is acceptable only as a fallback. | Server runtime, tooling                      |
+| Language         | **TypeScript**                                                 | **6.0.x** (see [§3.2](#32-compatibility-findings))                                              | Static typing everywhere                     |
+| Frontend         | **React**                                                      | 19.x                                                                                            | UI                                           |
+| Frontend build   | **Vite**                                                       | 8.x                                                                                             | Dev server, bundler                          |
+| Styling          | **Tailwind CSS**                                               | 4.x via `@tailwindcss/vite`                                                                     | Utility-first CSS, CSS-first config          |
+| Server state     | **TanStack Query**                                             | 5.x (`@tanstack/react-query`)                                                                   | Fetching, caching, mutations                 |
+| Routing          | **React Router**                                               | 8.x (`react-router` package, data mode)                                                         | Client routing, loaders, code-splitting      |
+| Validation       | **Zod**                                                        | 4.x                                                                                             | Shared schemas (web + API)                   |
+| HTTP server      | **Fastify**                                                    | 5.x                                                                                             | REST API                                     |
+| Logging          | **Pino**                                                       | 10.x (Fastify's built-in logger)                                                                | Structured JSON logs                         |
+| Database         | **PostgreSQL**                                                 | **18.x** (see [§3.2](#32-compatibility-findings))                                               | Primary, authoritative data store            |
+| ORM              | **Drizzle ORM** + **drizzle-kit**                              | `drizzle-orm` 0.45.x, `drizzle-kit` 0.31.x (stable line)                                        | Type-safe queries, migrations                |
+| PG driver        | **node-postgres (`pg`)**                                       | 8.x                                                                                             | Connection pool used by Drizzle              |
+| Cache            | **Redis**                                                      | 8.x (server); **ioredis** 6.x (client)                                                          | Cache, rate limits, ephemeral data           |
+| Password hashing | **Argon2id** via `argon2`                                      | 0.45.x                                                                                          | Password hashing (native, prebuilt binaries) |
+| Containers       | **Docker + Docker Compose**                                    | Compose v2 spec                                                                                 | Local env, production images                 |
+| Tests            | **Vitest**                                                     | 5.x                                                                                             | Unit and integration tests                   |
+| Load tests       | **k6**                                                         | 1.x                                                                                             | Load and performance tests                   |
+| Observability    | **OpenTelemetry**                                              | `@opentelemetry/sdk-node`, `@fastify/otel`                                                      | Traces, metrics, log correlation             |
+| CI/CD            | **GitHub Actions**                                             | —                                                                                               | Lint, test, scan, build                      |
+| API docs         | **OpenAPI 3.1** via `@fastify/swagger` + `@fastify/swagger-ui` | 9.x / 6.x                                                                                       | Generated API documentation                  |
 
 ### 2.2 Supporting libraries (inside the mandatory ecosystem, no approval needed)
 
 These are official plugins or direct companions of the mandatory technologies.
 
-| Library | Purpose |
-|---|---|
-| `fastify-type-provider-zod` (7.x) | Zod → Fastify validation + OpenAPI schema transform |
-| `fastify-plugin` | Plugin encapsulation control |
-| `@fastify/helmet` | Security headers |
-| `@fastify/cookie` | Cookie parsing/serialization |
-| `@fastify/rate-limit` | Rate limiting (Redis store) |
-| `@fastify/cors` | CORS (development only; production is same-origin, see [§11.1](#111-deployment-topology-decision-same-origin)) |
-| `@fastify/under-pressure` | Event-loop lag / heap protection, health status |
-| `close-with-grace` | Graceful shutdown (maintained by Fastify core team) |
-| `@vitejs/plugin-react`, `@tailwindcss/vite` | Vite integration |
-| `@opentelemetry/auto-instrumentations-node` (or the individual `pg`, `ioredis`, `http`, `pino`, `runtime-node` instrumentations) | Auto-instrumentation |
-| `pino-pretty` | **Dev only** log formatting |
-| `tsx` | **Dev only** TypeScript runner with watch mode |
-| ESLint 10 + `typescript-eslint` 8 + `eslint-plugin-react-hooks`, Prettier | Code quality |
+| Library                                                                                                                          | Purpose                                                                                                        |
+| -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `fastify-type-provider-zod` (7.x)                                                                                                | Zod → Fastify validation + OpenAPI schema transform                                                            |
+| `fastify-plugin`                                                                                                                 | Plugin encapsulation control                                                                                   |
+| `@fastify/helmet`                                                                                                                | Security headers                                                                                               |
+| `@fastify/cookie`                                                                                                                | Cookie parsing/serialization                                                                                   |
+| `@fastify/rate-limit`                                                                                                            | Rate limiting (Redis store)                                                                                    |
+| `@fastify/cors`                                                                                                                  | CORS (development only; production is same-origin, see [§11.1](#111-deployment-topology-decision-same-origin)) |
+| `@fastify/under-pressure`                                                                                                        | Event-loop lag / heap protection, health status                                                                |
+| `close-with-grace`                                                                                                               | Graceful shutdown (maintained by Fastify core team)                                                            |
+| `@vitejs/plugin-react`, `@tailwindcss/vite`                                                                                      | Vite integration                                                                                               |
+| `@opentelemetry/auto-instrumentations-node` (or the individual `pg`, `ioredis`, `http`, `pino`, `runtime-node` instrumentations) | Auto-instrumentation                                                                                           |
+| `pino-pretty`                                                                                                                    | **Dev only** log formatting                                                                                    |
+| `tsx`                                                                                                                            | **Dev only** TypeScript runner with watch mode                                                                 |
+| ESLint 10 + `typescript-eslint` 8 + `eslint-plugin-react-hooks`, Prettier                                                        | Code quality                                                                                                   |
 
 ### 2.3 Additions that need approval (❓)
 
 The mandatory list does not cover these needs. Each one is proposed, with an in-stack fallback where one exists. **Do not add them without explicit authorization.**
 
-| Need | Proposed | In-stack fallback if rejected |
-|---|---|---|
-| Monorepo package manager | **pnpm** workspaces | npm workspaces (works, slower, weaker isolation) |
-| Sending email | **Nodemailer** (SMTP) + **Mailpit** container in dev | None. Email verification and password reset need an SMTP client. |
-| Reverse proxy / TLS termination / static hosting in production | **Caddy** (automatic HTTPS) | nginx (manual TLS) |
-| Frontend component tests | `@testing-library/react` + `jsdom` | Vitest browser mode |
-| End-to-end tests | Playwright | None (manual testing) |
-| Dependency and secret scanning in CI | OSV-Scanner, gitleaks, Trivy, Dependabot | `pnpm audit` only |
-| Local observability backend | `grafana/otel-lgtm` image (Collector + Prometheus + Tempo + Loki + Grafana in one container) | Console exporters |
-| Forms | `react-hook-form` (+ `@hookform/resolvers`) | Plain controlled forms + Zod `safeParse` (the **default**) |
-| MFA (optional phase) | `otplib` (TOTP), later `@simplewebauthn/server` (passkeys) | Not available |
-| Background jobs at scale | BullMQ | Postgres outbox + `FOR UPDATE SKIP LOCKED` worker (the **default**) |
+| Need                                                           | Proposed                                                                                     | In-stack fallback if rejected                                       |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Monorepo package manager                                       | ✅ **Approved 2026-12-09:** **pnpm** 12 workspaces                                           | npm workspaces (works, slower, weaker isolation)                    |
+| Sending email                                                  | **Nodemailer** (SMTP) + **Mailpit** container in dev                                         | None. Email verification and password reset need an SMTP client.    |
+| Reverse proxy / TLS termination / static hosting in production | **Caddy** (automatic HTTPS)                                                                  | nginx (manual TLS)                                                  |
+| Frontend component tests                                       | `@testing-library/react` + `jsdom`                                                           | Vitest browser mode                                                 |
+| End-to-end tests                                               | Playwright                                                                                   | None (manual testing)                                               |
+| Dependency and secret scanning in CI                           | OSV-Scanner, gitleaks, Trivy, Dependabot                                                     | `pnpm audit` only                                                   |
+| Local observability backend                                    | `grafana/otel-lgtm` image (Collector + Prometheus + Tempo + Loki + Grafana in one container) | Console exporters                                                   |
+| Forms                                                          | `react-hook-form` (+ `@hookform/resolvers`)                                                  | Plain controlled forms + Zod `safeParse` (the **default**)          |
+| MFA (optional phase)                                           | `otplib` (TOTP), later `@simplewebauthn/server` (passkeys)                                   | Not available                                                       |
+| Background jobs at scale                                       | BullMQ                                                                                       | Postgres outbox + `FOR UPDATE SKIP LOCKED` worker (the **default**) |
 
 ---
 
@@ -166,19 +166,19 @@ The stack is **coherent and well-suited** to a low-latency, security-first modul
 
 ### 3.2 Compatibility findings
 
-| # | Finding | Impact | Decision |
-|---|---|---|---|
-| C1 | **TypeScript 7.0** (native compiler) is the npm `latest`, but **`typescript-eslint` 8.x supports `typescript >=4.8.4 <6.1.0`**. | Type-aware lint rules (`no-floating-promises`, `no-misused-promises`, etc.), which are essential for async correctness, would break on TS 7. | **Pin TypeScript 6.0.x.** Re-evaluate TS 7 when `typescript-eslint` supports it. Write code that is TS-7-ready: enable `erasableSyntaxOnly`, avoid `enum` and `namespace`, use ESM. |
-| C2 | **Node.js 26 is the Active LTS**. The developer machine currently has Node 24.22.3. | Node 24 is in maintenance LTS and still works with every listed package. Vitest 5 and React Router 8 require Node ≥22.12 and ≥22.22 respectively. | Target **Node 26 LTS**. Pin it via `.nvmrc` / `.node-version` and `engines`. Docker images use the matching `node:26` base. |
-| C3 | **PostgreSQL 19.0** was released recently. 18.x is at 18.7. | A `.0` major release has the least field hardening, and Drizzle/drizzle-kit coverage of new features lags. | **Use PostgreSQL 18.x.** It ships native `uuidv7()`, async I/O and improved `EXPLAIN`. Plan a PG 19 upgrade as a roadmap exercise. |
-| C4 | **Drizzle 1.0 is in beta** (`1.0.0-beta.x`). Stable is `0.45.x`. | The 1.0 line changes relational query APIs. Mixing docs from both lines causes confusion. | **Use the stable 0.45 line.** Pin exact versions. Treat the 1.0 migration as a planned upgrade with its own ADR. |
-| C5 | `fastify-type-provider-zod` 7.x peers: `fastify ^5.5`, `zod >=4.1.5`, `@fastify/swagger >=9.5.1`. | Compatible with the pinned lines. | Use it for request validation and OpenAPI generation. |
-| C6 | Zod-based response serialization with the type provider uses **Zod parsing + `JSON.stringify`**, not Fastify's `fast-json-stringify`. | Loses one of Fastify's main performance features on hot read paths. | Use the hybrid approach in [§7.4](#74-validation-and-serialization-decision). |
-| C7 | `@fastify/otel` 1.x peers `@opentelemetry/api >=1.10 <1.11` and depends on `@opentelemetry/instrumentation ^0.301` while `sdk-node` is at 0.302. | Possible duplicate OTel packages in the tree, which can cause silent "no spans" failures. | Pin the OTel package set together. Verify with `pnpm why @opentelemetry/instrumentation` in CI. |
-| C8 | `argon2` is a **native module** with prebuilt binaries for glibc and musl. | A build/runtime libc mismatch (for example building on Debian and running on Alpine) fails at startup. | Build and runtime images use the **same libc**: Debian-based build stage → Debian-based slim or distroless runtime. |
-| C9 | Vite 8, `@vitejs/plugin-react` 6 (requires Vite 8), `@tailwindcss/vite` 4.3 (supports Vite 5–8) and Vitest 5 (supports Vite 6–8) | Compatible. | No action. |
-| C10 | React Router 8 requires React ≥19.2.7. TanStack Query 5 supports React 18/19. | Compatible. | No action. |
-| C11 | Redis 8 is distributed under a tri-license (RSALv2 / SSPLv1 / AGPLv3). **Valkey** is a BSD-licensed, protocol-compatible fork. | No issue for a learning project. Relevant if ForgeStack becomes a commercial or hosted product. | Keep Redis (mandatory). Record the license note. Swapping to Valkey would need authorization. |
+| #   | Finding                                                                                                                                          | Impact                                                                                                                                            | Decision                                                                                                                                                                            |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| C1  | **TypeScript 7.0** (native compiler) is the npm `latest`, but **`typescript-eslint` 8.x supports `typescript >=4.8.4 <6.1.0`**.                  | Type-aware lint rules (`no-floating-promises`, `no-misused-promises`, etc.), which are essential for async correctness, would break on TS 7.      | **Pin TypeScript 6.0.x.** Re-evaluate TS 7 when `typescript-eslint` supports it. Write code that is TS-7-ready: enable `erasableSyntaxOnly`, avoid `enum` and `namespace`, use ESM. |
+| C2  | **Node.js 26 is the Active LTS**. The developer machine currently has Node 24.22.3.                                                              | Node 24 is in maintenance LTS and still works with every listed package. Vitest 5 and React Router 8 require Node ≥22.12 and ≥22.22 respectively. | Target **Node 26 LTS**. Pin it via `.nvmrc` / `.node-version` and `engines`. Docker images use the matching `node:26` base.                                                         |
+| C3  | **PostgreSQL 19.0** was released recently. 18.x is at 18.7.                                                                                      | A `.0` major release has the least field hardening, and Drizzle/drizzle-kit coverage of new features lags.                                        | **Use PostgreSQL 18.x.** It ships native `uuidv7()`, async I/O and improved `EXPLAIN`. Plan a PG 19 upgrade as a roadmap exercise.                                                  |
+| C4  | **Drizzle 1.0 is in beta** (`1.0.0-beta.x`). Stable is `0.45.x`.                                                                                 | The 1.0 line changes relational query APIs. Mixing docs from both lines causes confusion.                                                         | **Use the stable 0.45 line.** Pin exact versions. Treat the 1.0 migration as a planned upgrade with its own ADR.                                                                    |
+| C5  | `fastify-type-provider-zod` 7.x peers: `fastify ^5.5`, `zod >=4.1.5`, `@fastify/swagger >=9.5.1`.                                                | Compatible with the pinned lines.                                                                                                                 | Use it for request validation and OpenAPI generation.                                                                                                                               |
+| C6  | Zod-based response serialization with the type provider uses **Zod parsing + `JSON.stringify`**, not Fastify's `fast-json-stringify`.            | Loses one of Fastify's main performance features on hot read paths.                                                                               | Use the hybrid approach in [§7.4](#74-validation-and-serialization-decision).                                                                                                       |
+| C7  | `@fastify/otel` 1.x peers `@opentelemetry/api >=1.10 <1.11` and depends on `@opentelemetry/instrumentation ^0.301` while `sdk-node` is at 0.302. | Possible duplicate OTel packages in the tree, which can cause silent "no spans" failures.                                                         | Pin the OTel package set together. Verify with `pnpm why @opentelemetry/instrumentation` in CI.                                                                                     |
+| C8  | `argon2` is a **native module** with prebuilt binaries for glibc and musl.                                                                       | A build/runtime libc mismatch (for example building on Debian and running on Alpine) fails at startup.                                            | Build and runtime images use the **same libc**: Debian-based build stage → Debian-based slim or distroless runtime.                                                                 |
+| C9  | Vite 8, `@vitejs/plugin-react` 6 (requires Vite 8), `@tailwindcss/vite` 4.3 (supports Vite 5–8) and Vitest 5 (supports Vite 6–8)                 | Compatible.                                                                                                                                       | No action.                                                                                                                                                                          |
+| C10 | React Router 8 requires React ≥19.2.7. TanStack Query 5 supports React 18/19.                                                                    | Compatible.                                                                                                                                       | No action.                                                                                                                                                                          |
+| C11 | Redis 8 is distributed under a tri-license (RSALv2 / SSPLv1 / AGPLv3). **Valkey** is a BSD-licensed, protocol-compatible fork.                   | No issue for a learning project. Relevant if ForgeStack becomes a commercial or hosted product.                                                   | Keep Redis (mandatory). Record the license note. Swapping to Valkey would need authorization.                                                                                       |
 
 > **Verification rule:** before kickoff (Phase 1), re-run the version checks (`npm view <pkg> version peerDependencies engines`) and update this table if anything has moved.
 
@@ -188,24 +188,24 @@ The stack is **coherent and well-suited** to a low-latency, security-first modul
 
 ### 4.1 Architectural and security risks
 
-| ID | Risk | Severity | Mitigation (where documented) |
-|---|---|---|---|
-| R1 | **Cross-origin cookie complexity.** Hosting the SPA and API on different sites forces `SameSite=None`, CORS with credentials, and a weaker CSRF posture. | High | Serve SPA and API from the **same origin** (`/api` behind a reverse proxy). See [§11.1](#111-deployment-topology-decision-same-origin). |
-| R2 | **Argon2 as a DoS amplifier.** Each login costs tens of MiB of RAM and tens to hundreds of ms of CPU on the libuv threadpool. A login flood can exhaust memory and starve other threadpool work (DNS, `fs`, crypto). | High | Rate-limit **before** hashing, bound hashing concurrency, size `UV_THREADPOOL_SIZE`, cap password length. See [docs/PERFORMANCE.md](docs/PERFORMANCE.md#argon2id-cost-and-concurrency). |
-| R3 | **Stale authorization from caching.** Cached membership/role data can let a removed member keep access. | High | Permission cache entries are deleted on every membership change and have short TTLs. Write paths re-check membership inside the transaction. See [§10](#10-redis-strategy). |
-| R4 | **Redis eviction silently resetting rate limits.** If Redis evicts rate-limit counters under memory pressure, brute-force protection disappears. | Medium | Every key has a TTL, `maxmemory-policy volatile-lru`, alerts on evictions. In production, consider a separate Redis for security counters. |
-| R5 | **Redis outage.** | Medium | Cache fails open (fall back to Postgres). Auth rate limits fail closed (503). Sessions live in Postgres, so login state survives Redis loss. |
-| R6 | **Docker port publishing bypasses host firewalls.** On Linux, `ports: "5432:5432"` exposes the port even with `ufw` enabled. | High | Dev compose binds to `127.0.0.1` only. Prod compose publishes **no** DB/Redis ports. |
-| R7 | **Migration races.** Running migrations on app startup with several replicas causes concurrent DDL. | Medium | Migrations run as a separate one-off job before the deploy, with `lock_timeout`. |
-| R8 | **Unbounded queries / payloads.** | Medium | Mandatory pagination (max 100), `bodyLimit`, Postgres `statement_timeout`, Zod `.max()` on every string/array. |
-| R9 | **BREACH-style compression oracle** if compressed responses mix secrets (CSRF token) with reflected input. | Low | API compression is off by default. When enabled, it is never applied to auth/session responses. |
-| R10 | **Dependency supply chain.** Large JS dependency trees. | Medium | Lockfile, `pnpm` strict isolation, pinned GitHub Actions SHAs, automated scanning, minimal dependency policy. |
-| R11 | **Scope creep for a learning project.** | Medium | Strict phase gates in [docs/ROADMAP.md](docs/ROADMAP.md). Each phase has acceptance criteria. |
+| ID  | Risk                                                                                                                                                                                                                 | Severity | Mitigation (where documented)                                                                                                                                                           |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1  | **Cross-origin cookie complexity.** Hosting the SPA and API on different sites forces `SameSite=None`, CORS with credentials, and a weaker CSRF posture.                                                             | High     | Serve SPA and API from the **same origin** (`/api` behind a reverse proxy). See [§11.1](#111-deployment-topology-decision-same-origin).                                                 |
+| R2  | **Argon2 as a DoS amplifier.** Each login costs tens of MiB of RAM and tens to hundreds of ms of CPU on the libuv threadpool. A login flood can exhaust memory and starve other threadpool work (DNS, `fs`, crypto). | High     | Rate-limit **before** hashing, bound hashing concurrency, size `UV_THREADPOOL_SIZE`, cap password length. See [docs/PERFORMANCE.md](docs/PERFORMANCE.md#argon2id-cost-and-concurrency). |
+| R3  | **Stale authorization from caching.** Cached membership/role data can let a removed member keep access.                                                                                                              | High     | Permission cache entries are deleted on every membership change and have short TTLs. Write paths re-check membership inside the transaction. See [§10](#10-redis-strategy).             |
+| R4  | **Redis eviction silently resetting rate limits.** If Redis evicts rate-limit counters under memory pressure, brute-force protection disappears.                                                                     | Medium   | Every key has a TTL, `maxmemory-policy volatile-lru`, alerts on evictions. In production, consider a separate Redis for security counters.                                              |
+| R5  | **Redis outage.**                                                                                                                                                                                                    | Medium   | Cache fails open (fall back to Postgres). Auth rate limits fail closed (503). Sessions live in Postgres, so login state survives Redis loss.                                            |
+| R6  | **Docker port publishing bypasses host firewalls.** On Linux, `ports: "5432:5432"` exposes the port even with `ufw` enabled.                                                                                         | High     | Dev compose binds to `127.0.0.1` only. Prod compose publishes **no** DB/Redis ports.                                                                                                    |
+| R7  | **Migration races.** Running migrations on app startup with several replicas causes concurrent DDL.                                                                                                                  | Medium   | Migrations run as a separate one-off job before the deploy, with `lock_timeout`.                                                                                                        |
+| R8  | **Unbounded queries / payloads.**                                                                                                                                                                                    | Medium   | Mandatory pagination (max 100), `bodyLimit`, Postgres `statement_timeout`, Zod `.max()` on every string/array.                                                                          |
+| R9  | **BREACH-style compression oracle** if compressed responses mix secrets (CSRF token) with reflected input.                                                                                                           | Low      | API compression is off by default. When enabled, it is never applied to auth/session responses.                                                                                         |
+| R10 | **Dependency supply chain.** Large JS dependency trees.                                                                                                                                                              | Medium   | Lockfile, `pnpm` strict isolation, pinned GitHub Actions SHAs, automated scanning, minimal dependency policy.                                                                           |
+| R11 | **Scope creep for a learning project.**                                                                                                                                                                              | Medium   | Strict phase gates in [docs/ROADMAP.md](docs/ROADMAP.md). Each phase has acceptance criteria.                                                                                           |
 
 ### 4.2 Improvements over the original brief (justified)
 
 1. **Same-origin deployment** (R1). It removes CORS from production entirely and lets cookies stay `SameSite=Lax` and first-party.
-2. **Sessions in PostgreSQL, Redis as a read-through cache.** The brief allows Redis session storage. The recommendation keeps sessions authoritative in Postgres because users must be able to *list and revoke* their sessions, and because session loss on a Redis restart is poor UX. Redis caches session lookups for latency.
+2. **Sessions in PostgreSQL, Redis as a read-through cache.** The brief allows Redis session storage. The recommendation keeps sessions authoritative in Postgres because users must be able to _list and revoke_ their sessions, and because session loss on a Redis restart is poor UX. Redis caches session lookups for latency.
 3. **Store only hashes of session IDs and tokens.** A database leak then does not yield usable session cookies or reset links.
 4. **Transactional outbox for email and notifications** in Postgres instead of a new queue technology. It is reliable (no lost emails when the transaction commits) and adds no dependency.
 5. **UUIDv7 primary keys** (`uuidv7()` native in PG 18). They are time-ordered, which is index-friendly, and globally unique. They are not guessable, though authorization never relies on that.
@@ -254,7 +254,7 @@ Full diagrams, request lifecycle and data flows: [docs/ARCHITECTURE.md](docs/ARC
 
 ## 6. Repository and folder structure
 
-Monorepo with **pnpm workspaces** (❓; npm workspaces is the fallback). Create folders **only when a phase needs them**. This tree is the target, not a scaffold to generate up front.
+Monorepo with **pnpm workspaces** (approved; pnpm 12, pinned via `packageManager`). pnpm 12 enforces a minimum release age for new versions and blocks dependency install scripts unless allowlisted in `pnpm-workspace.yaml` (`allowBuilds`), which is a supply-chain control: keep both. Create folders **only when a phase needs them**. This tree is the target, not a scaffold to generate up front.
 
 ```text
 forgestack/
@@ -281,6 +281,7 @@ forgestack/
 │       │   │   ├── tasks/           # tasks, search, filtering
 │       │   │   ├── notifications/   # in-app notifications
 │       │   │   ├── dashboard/       # read-only aggregates (depends on projects/tasks public APIs)
+│       │   │   ├── system/          # non-sensitive API metadata (GET /api/v1/meta)
 │       │   │   └── audit/           # audit log writer + admin reader
 │       │   │       └── <module>/    #   routes.ts, schemas.ts, service.ts, repository.ts, policies.ts, index.ts, *.test.ts
 │       │   ├── infrastructure/
@@ -323,20 +324,20 @@ forgestack/
 
 Each module under `apps/api/src/modules/<name>/` follows the same internal layering:
 
-| File | Responsibility | May import |
-|---|---|---|
-| `routes.ts` | Fastify route registration, schemas, auth/permission hooks. Thin: parse → call service → reply. | own `service`, `schemas`, `plugins/*` decorators |
-| `schemas.ts` | Zod request/response schemas (re-exported from `@forgestack/shared` when shared with web) | `zod`, `@forgestack/shared` |
-| `service.ts` | Business logic, transactions, authorization decisions (via `policies`), audit + outbox writes | own `repository`, own `policies`, **other modules' `index.ts` only**, `shared/*` |
-| `repository.ts` | All SQL for this module's tables (Drizzle / parameterized `sql`) | `infrastructure/database` |
-| `policies.ts` | Pure functions: `(actor, resource) → allowed?` | `shared/*` |
-| `index.ts` | **Public API** of the module (service functions + types others may use) | own files |
+| File            | Responsibility                                                                                  | May import                                                                       |
+| --------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `routes.ts`     | Fastify route registration, schemas, auth/permission hooks. Thin: parse → call service → reply. | own `service`, `schemas`, `plugins/*` decorators                                 |
+| `schemas.ts`    | Zod request/response schemas (re-exported from `@forgestack/shared` when shared with web)       | `zod`, `@forgestack/shared`                                                      |
+| `service.ts`    | Business logic, transactions, authorization decisions (via `policies`), audit + outbox writes   | own `repository`, own `policies`, **other modules' `index.ts` only**, `shared/*` |
+| `repository.ts` | All SQL for this module's tables (Drizzle / parameterized `sql`)                                | `infrastructure/database`                                                        |
+| `policies.ts`   | Pure functions: `(actor, resource) → allowed?`                                                  | `shared/*`                                                                       |
+| `index.ts`      | **Public API** of the module (service functions + types others may use)                         | own files                                                                        |
 
 **Dependency rules (enforced by ESLint `no-restricted-imports` / boundaries config):**
 
 1. A module **never** imports another module's `repository.ts`, `routes.ts` or table definitions. It goes through that module's `index.ts`.
 2. No circular dependencies between modules. Allowed direction:
-   `auth → users` · `projects → users` · `tasks → projects, users` · `notifications → users` · `dashboard → projects, tasks` · *every module* → `audit`.
+   `auth → users` · `projects → users` · `tasks → projects, users` · `notifications → users` · `dashboard → projects, tasks` · _every module_ → `audit`.
 3. `infrastructure/*` never imports from `modules/*`.
 4. `packages/shared` never imports from `apps/*`.
 5. Cross-module side effects (for example "task assigned → notify user") are written to the **outbox** in the same transaction, not called synchronously.
@@ -354,19 +355,19 @@ Each module under `apps/api/src/modules/<name>/` follows the same internal layer
 
 ### 7.2 Fastify configuration baseline
 
-| Setting | Value | Why |
-|---|---|---|
-| `logger` | Pino options from `infrastructure/logging` with redaction | Structured logs, no secrets |
-| `genReqId` | Accept inbound `x-request-id` **only** from the trusted proxy, else `crypto.randomUUID()` | Request correlation |
-| `trustProxy` | Exact proxy address/CIDR (never `true` in production) | Correct client IP for rate limiting without spoofable `X-Forwarded-For` |
-| `bodyLimit` | `100 KiB` globally. Per-route overrides only where justified. | DoS, memory |
-| `connectionTimeout` | 10 s | Slowloris |
-| `requestTimeout` | 15 s | Bounded request lifetime |
-| `keepAliveTimeout` | Greater than the proxy's upstream keep-alive (for example 75 s if the proxy uses 60 s) | Avoid 502s from races |
-| `routerOptions.maxParamLength` | 100 | Bounded params |
-| `return503OnClosing` | `true` | Graceful drain |
-| `ajv` / type provider | Zod validator compiler (see [§7.4](#74-validation-and-serialization-decision)) | Validation |
-| `exposeHeadRoutes` | default | |
+| Setting                        | Value                                                                                     | Why                                                                     |
+| ------------------------------ | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `logger`                       | Pino options from `infrastructure/logging` with redaction                                 | Structured logs, no secrets                                             |
+| `genReqId`                     | Accept inbound `x-request-id` **only** from the trusted proxy, else `crypto.randomUUID()` | Request correlation                                                     |
+| `trustProxy`                   | Exact proxy address/CIDR (never `true` in production)                                     | Correct client IP for rate limiting without spoofable `X-Forwarded-For` |
+| `bodyLimit`                    | `100 KiB` globally. Per-route overrides only where justified.                             | DoS, memory                                                             |
+| `connectionTimeout`            | 10 s                                                                                      | Slowloris                                                               |
+| `requestTimeout`               | 15 s                                                                                      | Bounded request lifetime                                                |
+| `keepAliveTimeout`             | Greater than the proxy's upstream keep-alive (for example 75 s if the proxy uses 60 s)    | Avoid 502s from races                                                   |
+| `routerOptions.maxParamLength` | 100                                                                                       | Bounded params                                                          |
+| `return503OnClosing`           | `true`                                                                                    | Graceful drain                                                          |
+| `ajv` / type provider          | Zod validator compiler (see [§7.4](#74-validation-and-serialization-decision))            | Validation                                                              |
+| `exposeHeadRoutes`             | default                                                                                   |                                                                         |
 
 ### 7.3 Request handling rules
 
@@ -378,12 +379,12 @@ Each module under `apps/api/src/modules/<name>/` follows the same internal layer
 
 ### 7.4 Validation and serialization decision
 
-| Concern | Mechanism | Reason |
-|---|---|---|
-| Request validation (body, params, querystring, headers) | **Zod 4** via `fastify-type-provider-zod` `validatorCompiler` | One schema language shared with the web app. Full type inference in handlers. |
-| Response **types** | Zod schemas in `@forgestack/shared` | Contract shared with the frontend |
-| Response **serialization** | **Default:** Zod `serializerCompiler`, which also strips unknown fields and prevents data leaks. **Hot paths** (measured): convert the Zod response schema with `z.toJSONSchema()` at startup and register it as a plain JSON Schema so Fastify uses `fast-json-stringify`. | Safety by default, speed where benchmarks show it matters |
-| OpenAPI | `jsonSchemaTransform` from the type provider → `@fastify/swagger` (OpenAPI 3.1) | Docs generated from the same schemas |
+| Concern                                                 | Mechanism                                                                                                                                                                                                                                                                   | Reason                                                                        |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Request validation (body, params, querystring, headers) | **Zod 4** via `fastify-type-provider-zod` `validatorCompiler`                                                                                                                                                                                                               | One schema language shared with the web app. Full type inference in handlers. |
+| Response **types**                                      | Zod schemas in `@forgestack/shared`                                                                                                                                                                                                                                         | Contract shared with the frontend                                             |
+| Response **serialization**                              | **Default:** Zod `serializerCompiler`, which also strips unknown fields and prevents data leaks. **Hot paths** (measured): convert the Zod response schema with `z.toJSONSchema()` at startup and register it as a plain JSON Schema so Fastify uses `fast-json-stringify`. | Safety by default, speed where benchmarks show it matters                     |
+| OpenAPI                                                 | `jsonSchemaTransform` from the type provider → `@fastify/swagger` (OpenAPI 3.1)                                                                                                                                                                                             | Docs generated from the same schemas                                          |
 
 > Response schemas are **mandatory** on every route. They are the allowlist that prevents accidental leaks of fields like `password_hash`.
 
@@ -402,23 +403,23 @@ On `SIGTERM`/`SIGINT` (`close-with-grace`, 10 s budget):
 
 ## 8. Frontend architecture
 
-| Concern | Decision |
-|---|---|
-| Structure | Feature-sliced (`src/features/<feature>`). Shared UI in `components/`. App wiring in `app/`. |
-| Routing | React Router 8 **data mode** (`createBrowserRouter`) with route-level `lazy` imports for code splitting. Loaders prefetch via `queryClient.ensureQueryData` so data and code load in parallel. |
-| Server state | **TanStack Query only.** Query keys come from a central factory (`lib/query-keys.ts`). Mutations invalidate precise keys. `staleTime` is set per query type (for example 30 s for lists, `Infinity` for static enums). |
-| Client state | Local `useState`/`useReducer`. Context only for truly global UI state (theme, toasts). **No Redux/Zustand** unless approved. |
-| Auth state | Derived from the `['auth','session']` query (`GET /api/v1/auth/session`). There are no tokens in JS: the session cookie is HttpOnly. The **CSRF token** returned by that endpoint is kept **in memory only** (query cache / module variable). It is never stored in `localStorage` or `sessionStorage`. |
-| Route protection | A `requireSession` loader redirects to `/login?next=…`. The `next` value is validated as a **relative path** to prevent open redirects. UI permission checks are **cosmetic only**; the API enforces everything. |
-| API client | `lib/api-client.ts`: `fetch` wrapper, `credentials: 'same-origin'`, adds `X-CSRF-Token` on non-GET requests, sets `Content-Type: application/json`, parses the standard envelope into `ApiError` (code, message, requestId), and retries once after `CSRF_INVALID` by refreshing the session. |
-| Validation | Forms validate with the **same Zod schemas** as the API (`@forgestack/shared`). The server remains authoritative. |
-| Forms | Controlled components + Zod `safeParse` on submit (default). `react-hook-form` only with approval. |
-| Styling | Tailwind CSS 4 (CSS-first `@theme` config). No inline `<style>` injection in production, which keeps the CSP strict. |
-| Loading/error UX | Every query-driven view handles `pending`, `error` (with requestId shown for support) and `empty` states. Route-level `errorElement`. Skeletons for lists. |
-| XSS hygiene | No `dangerouslySetInnerHTML` (ESLint `react/no-danger` as error). User URLs are rendered only after validating the `http:`/`https:` scheme. Task descriptions are plain text in v1. |
-| Accessibility | Semantic HTML, labelled inputs, focus management on route change and dialogs, WCAG 2.2 AA target. |
-| Responsive | Mobile-first Tailwind breakpoints. |
-| Env | Only `VITE_`-prefixed, **non-secret** values reach the bundle. Never put secrets in frontend env. |
+| Concern          | Decision                                                                                                                                                                                                                                                                                                |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Structure        | Feature-sliced (`src/features/<feature>`). Shared UI in `components/`. App wiring in `app/`.                                                                                                                                                                                                            |
+| Routing          | React Router 8 **data mode** (`createBrowserRouter`) with route-level `lazy` imports for code splitting. Loaders prefetch via `queryClient.ensureQueryData` so data and code load in parallel.                                                                                                          |
+| Server state     | **TanStack Query only.** Query keys come from a central factory (`lib/query-keys.ts`). Mutations invalidate precise keys. `staleTime` is set per query type (for example 30 s for lists, `Infinity` for static enums).                                                                                  |
+| Client state     | Local `useState`/`useReducer`. Context only for truly global UI state (theme, toasts). **No Redux/Zustand** unless approved.                                                                                                                                                                            |
+| Auth state       | Derived from the `['auth','session']` query (`GET /api/v1/auth/session`). There are no tokens in JS: the session cookie is HttpOnly. The **CSRF token** returned by that endpoint is kept **in memory only** (query cache / module variable). It is never stored in `localStorage` or `sessionStorage`. |
+| Route protection | A `requireSession` loader redirects to `/login?next=…`. The `next` value is validated as a **relative path** to prevent open redirects. UI permission checks are **cosmetic only**; the API enforces everything.                                                                                        |
+| API client       | `lib/api-client.ts`: `fetch` wrapper, `credentials: 'same-origin'`, adds `X-CSRF-Token` on non-GET requests, sets `Content-Type: application/json`, parses the standard envelope into `ApiError` (code, message, requestId), and retries once after `CSRF_INVALID` by refreshing the session.           |
+| Validation       | Forms validate with the **same Zod schemas** as the API (`@forgestack/shared`). The server remains authoritative.                                                                                                                                                                                       |
+| Forms            | Controlled components + Zod `safeParse` on submit (default). `react-hook-form` only with approval.                                                                                                                                                                                                      |
+| Styling          | Tailwind CSS 4 (CSS-first `@theme` config). No inline `<style>` injection in production, which keeps the CSP strict.                                                                                                                                                                                    |
+| Loading/error UX | Every query-driven view handles `pending`, `error` (with requestId shown for support) and `empty` states. Route-level `errorElement`. Skeletons for lists.                                                                                                                                              |
+| XSS hygiene      | No `dangerouslySetInnerHTML` (ESLint `react/no-danger` as error). User URLs are rendered only after validating the `http:`/`https:` scheme. Task descriptions are plain text in v1.                                                                                                                     |
+| Accessibility    | Semantic HTML, labelled inputs, focus management on route change and dialogs, WCAG 2.2 AA target.                                                                                                                                                                                                       |
+| Responsive       | Mobile-first Tailwind breakpoints.                                                                                                                                                                                                                                                                      |
+| Env              | Only `VITE_`-prefixed, **non-secret** values reach the bundle. Never put secrets in frontend env.                                                                                                                                                                                                       |
 
 ---
 
@@ -435,12 +436,12 @@ On `SIGTERM`/`SIGINT` (`close-with-grace`, 10 s budget):
 - **Session-level guards for the app role:** `statement_timeout = 5s`, `idle_in_transaction_session_timeout = 10s`, `lock_timeout = 3s`.
 - **Roles:**
 
-| Role | Privileges |
-|---|---|
-| `forgestack_owner` | Owns schema. Used only by humans or break-glass. |
-| `forgestack_migrator` | DDL on schema `app`. Used by the migration job only. |
-| `forgestack_app` | `SELECT, INSERT, UPDATE, DELETE` on app tables. **`INSERT, SELECT` only on `audit_logs`**. No DDL. |
-| `forgestack_readonly` | `SELECT` for analytics or debugging |
+| Role                  | Privileges                                                                                         |
+| --------------------- | -------------------------------------------------------------------------------------------------- |
+| `forgestack_owner`    | Owns schema. Used only by humans or break-glass.                                                   |
+| `forgestack_migrator` | DDL on schema `app`. Used by the migration job only.                                               |
+| `forgestack_app`      | `SELECT, INSERT, UPDATE, DELETE` on app tables. **`INSERT, SELECT` only on `audit_logs`**. No DDL. |
+| `forgestack_readonly` | `SELECT` for analytics or debugging                                                                |
 
 - **TLS in production:** `sslmode=verify-full` with the CA certificate.
 - **Backups:** daily `pg_dump` (logical) for the learning environment. WAL archiving / PITR (for example pgBackRest) before any real data. Run a **restore drill** every quarter, because untested backups are not backups.
@@ -453,15 +454,15 @@ Schema, relationships and indexes: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#d
 
 Redis is an **accelerator and coordinator, never a source of truth**. Losing all Redis data must cause only a temporary latency increase and a rate-limit reset.
 
-| Use | Key pattern | TTL | Failure behaviour |
-|---|---|---|---|
-| Session lookup cache | `sess:{sha256(token)}` → `{userId, role, csrfHash, expiresAt, version}` | `min(60 s, remaining session life)` | Fall back to Postgres |
-| Rate limiting | `rl:{route}:{ip}`, `rl:login:{sha256(email)}` | window length | **Auth routes: fail closed (503).** Other routes: fail open + log |
-| Permission cache | `perm:{userId}:{projectId}` → role | 60 s | Fall back to Postgres |
-| Project-scoped list cache | `cache:proj:{projectId}:v{ver}:tasks:{queryHash}` | 30 s ± 10 % jitter | Fall back to Postgres |
-| Cache version counters | `ver:proj:{projectId}` | none (small, bounded by project count). Re-created at 0 on loss. | Recreate |
-| Dashboard stats (per user) | `cache:user:{userId}:dash:v{ver}` | 60 s ± jitter | Fall back to Postgres |
-| Stampede locks | `lock:{cacheKey}` (`SET NX PX 5000`) | 5 s | Proceed without lock |
+| Use                        | Key pattern                                                             | TTL                                                              | Failure behaviour                                                 |
+| -------------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Session lookup cache       | `sess:{sha256(token)}` → `{userId, role, csrfHash, expiresAt, version}` | `min(60 s, remaining session life)`                              | Fall back to Postgres                                             |
+| Rate limiting              | `rl:{route}:{ip}`, `rl:login:{sha256(email)}`                           | window length                                                    | **Auth routes: fail closed (503).** Other routes: fail open + log |
+| Permission cache           | `perm:{userId}:{projectId}` → role                                      | 60 s                                                             | Fall back to Postgres                                             |
+| Project-scoped list cache  | `cache:proj:{projectId}:v{ver}:tasks:{queryHash}`                       | 30 s ± 10 % jitter                                               | Fall back to Postgres                                             |
+| Cache version counters     | `ver:proj:{projectId}`                                                  | none (small, bounded by project count). Re-created at 0 on loss. | Recreate                                                          |
+| Dashboard stats (per user) | `cache:user:{userId}:dash:v{ver}`                                       | 60 s ± jitter                                                    | Fall back to Postgres                                             |
+| Stampede locks             | `lock:{cacheKey}` (`SET NX PX 5000`)                                    | 5 s                                                              | Proceed without lock                                              |
 
 **Rules**
 
@@ -486,18 +487,18 @@ Summary here. Threat analysis and full controls are in [docs/SECURITY.md](docs/S
 
 ### 11.2 Session model
 
-| Property | Value |
-|---|---|
-| Identifier | 32 bytes from `crypto.randomBytes`, base64url (256-bit entropy) |
-| Stored server-side as | `SHA-256(token)` (bytea, unique) in `sessions` table + Redis cache |
-| Cookie name | `__Host-fs_sid` in production. `fs_sid` in dev over plain HTTP. |
-| Cookie flags | `HttpOnly; Secure (prod); SameSite=Lax; Path=/;` no `Domain` |
-| Idle timeout | 24 h (sliding; `last_seen_at` updated at most once per 5 min to limit writes) |
-| Absolute lifetime | 30 days, then re-authentication is required |
-| Step-up | Password change, email change, MFA changes and session revocation of *others* require a re-entered password if the last authentication was more than 10 min ago |
-| Rotation | A **new** session is created on login, password change, role change and MFA enable/disable. The old one is deleted. |
-| Revocation | `DELETE` row + `DEL` cache key. "Log out everywhere" deletes all the user's sessions. |
-| Storage in browser | Cookie only. **Never `localStorage`/`sessionStorage`.** |
+| Property              | Value                                                                                                                                                           |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Identifier            | 32 bytes from `crypto.randomBytes`, base64url (256-bit entropy)                                                                                                 |
+| Stored server-side as | `SHA-256(token)` (bytea, unique) in `sessions` table + Redis cache                                                                                              |
+| Cookie name           | `__Host-fs_sid` in production. `fs_sid` in dev over plain HTTP.                                                                                                 |
+| Cookie flags          | `HttpOnly; Secure (prod); SameSite=Lax; Path=/;` no `Domain`                                                                                                    |
+| Idle timeout          | 24 h (sliding; `last_seen_at` updated at most once per 5 min to limit writes)                                                                                   |
+| Absolute lifetime     | 30 days, then re-authentication is required                                                                                                                     |
+| Step-up               | Password change, email change, MFA changes and session revocation of _others_ require a re-entered password if the last authentication was more than 10 min ago |
+| Rotation              | A **new** session is created on login, password change, role change and MFA enable/disable. The old one is deleted.                                             |
+| Revocation            | `DELETE` row + `DEL` cache key. "Log out everywhere" deletes all the user's sessions.                                                                           |
+| Storage in browser    | Cookie only. **Never `localStorage`/`sessionStorage`.**                                                                                                         |
 
 ### 11.3 CSRF defence (layered)
 
@@ -556,20 +557,20 @@ Full conventions are summarized here. Each module's routes must follow them.
 
 ### 12.3 Status codes and error codes
 
-| HTTP | `error.code` examples | When |
-|---|---|---|
-| 200 / 201 / 204 | — | OK / Created (+ `Location`) / No content |
-| 400 | `VALIDATION_FAILED`, `INVALID_CURSOR` | Schema or semantic validation |
-| 401 | `UNAUTHENTICATED`, `SESSION_EXPIRED` | Missing or invalid session |
-| 403 | `FORBIDDEN`, `CSRF_INVALID`, `REAUTH_REQUIRED` | Authenticated but not allowed on a resource the caller **may know exists** |
-| 404 | `RESOURCE_NOT_FOUND` | Not found **or** not visible to the caller (prevents IDOR existence probing) |
-| 409 | `CONFLICT`, `VERSION_CONFLICT` | Uniqueness or optimistic-concurrency conflicts |
-| 413 | `PAYLOAD_TOO_LARGE` | Body limit |
-| 415 | `UNSUPPORTED_MEDIA_TYPE` | Non-JSON body |
-| 422 | `BUSINESS_RULE_VIOLATION` | Valid shape, invalid domain state |
-| 429 | `RATE_LIMITED` (+ `Retry-After`) | Rate limiting |
-| 500 | `INTERNAL_ERROR` | Unexpected. Generic message, details only in logs. |
-| 503 | `SERVICE_UNAVAILABLE` | Overload (under-pressure), shutdown, dependency outage |
+| HTTP            | `error.code` examples                                | When                                                                                  |
+| --------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| 200 / 201 / 204 | —                                                    | OK / Created (+ `Location`) / No content                                              |
+| 400             | `VALIDATION_FAILED`, `INVALID_CURSOR`, `BAD_REQUEST` | Schema or semantic validation; `BAD_REQUEST` for malformed bodies (e.g. invalid JSON) |
+| 401             | `UNAUTHENTICATED`, `SESSION_EXPIRED`                 | Missing or invalid session                                                            |
+| 403             | `FORBIDDEN`, `CSRF_INVALID`, `REAUTH_REQUIRED`       | Authenticated but not allowed on a resource the caller **may know exists**            |
+| 404             | `RESOURCE_NOT_FOUND`                                 | Not found **or** not visible to the caller (prevents IDOR existence probing)          |
+| 409             | `CONFLICT`, `VERSION_CONFLICT`                       | Uniqueness or optimistic-concurrency conflicts                                        |
+| 413             | `PAYLOAD_TOO_LARGE`                                  | Body limit                                                                            |
+| 415             | `UNSUPPORTED_MEDIA_TYPE`                             | Non-JSON body                                                                         |
+| 422             | `BUSINESS_RULE_VIOLATION`                            | Valid shape, invalid domain state                                                     |
+| 429             | `RATE_LIMITED` (+ `Retry-After`)                     | Rate limiting                                                                         |
+| 500             | `INTERNAL_ERROR`                                     | Unexpected. Generic message, details only in logs.                                    |
+| 503             | `SERVICE_UNAVAILABLE`                                | Overload (under-pressure), shutdown, dependency outage                                |
 
 Error codes are a closed enum in `@forgestack/shared/errors`. Stack traces, SQL, driver error text and internal IDs are **never** returned.
 
@@ -623,15 +624,15 @@ Non-negotiables (summary):
 
 ## 15. Testing strategy
 
-| Level | Tooling | Scope | Runs |
-|---|---|---|---|
-| Unit | Vitest | Policies, validators, pure services, utils, cursor encode/decode, error mapping. API unit tests use no DB/Redis. | Every commit (fast) |
-| Integration (API) | Vitest + `app.inject()` + **real PostgreSQL 18 & Redis 8** (Compose `test` profile or CI service containers) | Routes end to end through the DB: auth, authorization, transactions, cache behaviour, rate limits | Every PR |
-| Security | Vitest integration suites tagged `security` | Auth bypass, IDOR matrix, SQL-injection payloads, XSS payload storage/rendering, CSRF rejection, rate limits, session expiry/rotation, reset-token single use, enumeration timing | Every PR |
-| Frontend | Vitest + Testing Library ❓ (jsdom) | Components, hooks, form validation, api-client error mapping | Every PR |
-| Contract | Shared Zod schemas + OpenAPI snapshot diff | Breaking API changes fail CI | Every PR |
-| E2E (optional) | Playwright ❓ | Critical journeys: register → verify → login → create project → task | Nightly / pre-release |
-| Performance | **k6** (autocannon allowed for micro-benchmarks) | Read-heavy, write-heavy, DB-heavy, cache hit/miss, login under load | Manual + scheduled. A smoke run with thresholds runs in CI. |
+| Level             | Tooling                                                                                                      | Scope                                                                                                                                                                             | Runs                                                        |
+| ----------------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Unit              | Vitest                                                                                                       | Policies, validators, pure services, utils, cursor encode/decode, error mapping. API unit tests use no DB/Redis.                                                                  | Every commit (fast)                                         |
+| Integration (API) | Vitest + `app.inject()` + **real PostgreSQL 18 & Redis 8** (Compose `test` profile or CI service containers) | Routes end to end through the DB: auth, authorization, transactions, cache behaviour, rate limits                                                                                 | Every PR                                                    |
+| Security          | Vitest integration suites tagged `security`                                                                  | Auth bypass, IDOR matrix, SQL-injection payloads, XSS payload storage/rendering, CSRF rejection, rate limits, session expiry/rotation, reset-token single use, enumeration timing | Every PR                                                    |
+| Frontend          | Vitest + Testing Library ❓ (jsdom)                                                                          | Components, hooks, form validation, api-client error mapping                                                                                                                      | Every PR                                                    |
+| Contract          | Shared Zod schemas + OpenAPI snapshot diff                                                                   | Breaking API changes fail CI                                                                                                                                                      | Every PR                                                    |
+| E2E (optional)    | Playwright ❓                                                                                                | Critical journeys: register → verify → login → create project → task                                                                                                              | Nightly / pre-release                                       |
+| Performance       | **k6** (autocannon allowed for micro-benchmarks)                                                             | Read-heavy, write-heavy, DB-heavy, cache hit/miss, login under load                                                                                                               | Manual + scheduled. A smoke run with thresholds runs in CI. |
 
 **Test data rules:** each integration test file gets an isolated schema or truncates tables in `beforeEach`. Factories build valid entities. Tests never depend on execution order. Passwords in tests use reduced Argon2 parameters **only** via test config, never in production config.
 
@@ -643,15 +644,15 @@ Details: [docs/SECURITY.md](docs/SECURITY.md#security-testing) and [docs/PERFORM
 
 ## 16. Observability
 
-| Signal | Implementation |
-|---|---|
-| Logs | Pino JSON to stdout. Fields: `time, level, msg, reqId, traceId, spanId, userId (when authenticated), route, statusCode, responseTime`. `pino-pretty` in dev only. Redaction list in [docs/SECURITY.md](docs/SECURITY.md#logging-and-sensitive-data). |
-| Request IDs | `x-request-id` header in and out (inbound accepted only from the trusted proxy). Included in error bodies. |
-| Traces | OpenTelemetry NodeSDK, `@fastify/otel` (official Fastify instrumentation), `pg`, `ioredis`, `http`, `undici` instrumentations. W3C `traceparent` propagation. Parent-based ratio sampling (100 % in dev, for example 10 % in prod, always keeping errors via tail sampling at the Collector). |
-| Metrics | OTel metrics → OTLP → Collector → Prometheus. HTTP server duration histograms (semantic conventions), DB pool usage (total, idle, waiting), Redis command duration, cache hit/miss counters per cache name, rate-limit rejections, outbox lag, event-loop delay (`runtime-node` instrumentation), heap/RSS, GC. |
-| Errors | 5xx are logged at `error` with stack (server side only) and recorded as span exceptions. Dashboards/alerts on error rate. A dedicated error tracker (for example Sentry) is ❓. |
-| Health | `GET /health/live`: process up, no dependency checks. `GET /health/ready`: Postgres `SELECT 1` and Redis `PING` with 500 ms timeouts, plus under-pressure state. Not under `/api/v1`. Not exposed publicly by the proxy, or exposed with a minimal body. |
-| Local stack | `grafana/otel-lgtm` ❓ in Compose profile `observability`. |
+| Signal      | Implementation                                                                                                                                                                                                                                                                                                  |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Logs        | Pino JSON to stdout. Fields: `time, level, msg, reqId, traceId, spanId, userId (when authenticated), route, statusCode, responseTime`. `pino-pretty` in dev only. Redaction list in [docs/SECURITY.md](docs/SECURITY.md#logging-and-sensitive-data).                                                            |
+| Request IDs | `x-request-id` header in and out (inbound accepted only from the trusted proxy). Included in error bodies.                                                                                                                                                                                                      |
+| Traces      | OpenTelemetry NodeSDK, `@fastify/otel` (official Fastify instrumentation), `pg`, `ioredis`, `http`, `undici` instrumentations. W3C `traceparent` propagation. Parent-based ratio sampling (100 % in dev, for example 10 % in prod, always keeping errors via tail sampling at the Collector).                   |
+| Metrics     | OTel metrics → OTLP → Collector → Prometheus. HTTP server duration histograms (semantic conventions), DB pool usage (total, idle, waiting), Redis command duration, cache hit/miss counters per cache name, rate-limit rejections, outbox lag, event-loop delay (`runtime-node` instrumentation), heap/RSS, GC. |
+| Errors      | 5xx are logged at `error` with stack (server side only) and recorded as span exceptions. Dashboards/alerts on error rate. A dedicated error tracker (for example Sentry) is ❓.                                                                                                                                 |
+| Health      | `GET /health/live`: process up, no dependency checks. `GET /health/ready`: Postgres `SELECT 1` and Redis `PING` with 500 ms timeouts, plus under-pressure state. Not under `/api/v1`. Not exposed publicly by the proxy, or exposed with a minimal body.                                                        |
+| Local stack | `grafana/otel-lgtm` ❓ in Compose profile `observability`.                                                                                                                                                                                                                                                      |
 
 ---
 
@@ -687,48 +688,48 @@ All developers and AI agents **must**:
 
 ## 18. Development standards
 
-| Area | Standard |
-|---|---|
-| TypeScript | `strict: true`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`, `verbatimModuleSyntax`, `erasableSyntaxOnly`, `module: NodeNext` (API) / `bundler` (web). ESM only. |
-| `any` | Forbidden (`@typescript-eslint/no-explicit-any: error`). Use `unknown` + narrowing. Use Zod at trust boundaries. |
-| Public types | Exported functions in `index.ts` / shared package declare explicit return types. |
-| Lint | ESLint flat config: `typescript-eslint` strict-type-checked, `no-floating-promises`, `no-misused-promises`, `react-hooks`, `no-restricted-imports` for module boundaries, `react/no-danger`. |
-| Format | Prettier (default config + `printWidth: 100`). Enforced in CI. |
-| Env | `config/env.ts` parses `process.env` with Zod at startup and fails fast. No `process.env` access elsewhere. `.env.example` documents every variable. |
-| Naming | Files `kebab-case.ts`. React components `PascalCase.tsx`. Variables/functions `camelCase`. Types `PascalCase`. DB tables/columns `snake_case`, tables plural. Env vars `UPPER_SNAKE`. Error codes `UPPER_SNAKE`. |
-| Git | Trunk-based with short-lived branches `feat/…`, `fix/…`, `docs/…`, `chore/…`. **Conventional Commits.** PRs need green CI + one review (self-review checklist for a solo learner). Squash merge. `main` is protected. |
-| ADRs | Significant decisions go in `docs/adr/NNNN-title.md` (context, decision, consequences). |
-| Dependencies | Each new dependency needs a justification in the PR: what it does, why the stack can't, maintenance status, size, license. |
+| Area         | Standard                                                                                                                                                                                                              |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TypeScript   | `strict: true`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`, `verbatimModuleSyntax`, `erasableSyntaxOnly`, `module: NodeNext` (API) / `bundler` (web). ESM only.                   |
+| `any`        | Forbidden (`@typescript-eslint/no-explicit-any: error`). Use `unknown` + narrowing. Use Zod at trust boundaries.                                                                                                      |
+| Public types | Exported functions in `index.ts` / shared package declare explicit return types.                                                                                                                                      |
+| Lint         | ESLint flat config: `typescript-eslint` strict-type-checked, `no-floating-promises`, `no-misused-promises`, `react-hooks`, `no-restricted-imports` for module boundaries, `react/no-danger`.                          |
+| Format       | Prettier (default config + `printWidth: 100`). Enforced in CI.                                                                                                                                                        |
+| Env          | `config/env.ts` parses `process.env` with Zod at startup and fails fast. No `process.env` access elsewhere. `.env.example` documents every variable.                                                                  |
+| Naming       | Files `kebab-case.ts`. React components `PascalCase.tsx`. Variables/functions `camelCase`. Types `PascalCase`. DB tables/columns `snake_case`, tables plural. Env vars `UPPER_SNAKE`. Error codes `UPPER_SNAKE`.      |
+| Git          | Trunk-based with short-lived branches `feat/…`, `fix/…`, `docs/…`, `chore/…`. **Conventional Commits.** PRs need green CI + one review (self-review checklist for a solo learner). Squash merge. `main` is protected. |
+| ADRs         | Significant decisions go in `docs/adr/NNNN-title.md` (context, decision, consequences).                                                                                                                               |
+| Dependencies | Each new dependency needs a justification in the PR: what it does, why the stack can't, maintenance status, size, license.                                                                                            |
 
 ---
 
 ## 19. Deployment strategy
 
-| Stage | Approach |
-|---|---|
-| Local dev | `docker compose up` (Postgres, Redis, Mailpit ❓, optional `observability` profile) with ports bound to **127.0.0.1**. API and web run on the host with `tsx watch` / `vite`. |
-| CI | GitHub Actions: install (frozen lockfile) → lint → typecheck → unit → integration (service containers) → build → OpenAPI diff → dependency/secret/image scans → Docker build. Actions are pinned by commit SHA. `permissions: contents: read` by default. |
-| Images | Multi-stage: `node:26-trixie-slim` (or `bookworm`) build stage → `gcr.io/distroless/nodejs26-debian*` or `node:26-*-slim` runtime (same libc, see C8). Non-root user, no shell/package manager in runtime where possible, `NODE_ENV=production`, prod dependencies only, read-only root FS, `HEALTHCHECK` (or orchestrator probes). Tag with the git SHA. Never `latest` in deploys. |
-| Prod-like (single host) | `docker-compose.prod.yml`: proxy (Caddy ❓) publishes 80/443. `api` (≥2 replicas), `worker`, `postgres`, `redis` on an internal network with **no published ports**. Secrets come from Docker secrets or env files outside the repo. |
-| Migrations | A one-off `migrate` service/job runs before the new API version starts (expand/contract keeps old and new versions compatible). |
-| HTTPS | TLS terminated at the proxy. HSTS (`max-age=31536000; includeSubDomains` after verification, then consider preload). HTTP → HTTPS redirect. |
-| Secrets | Dev: `.env` (git-ignored). Prod: secret manager or Docker secrets. Separate credentials per environment. Rotation procedure documented in [docs/SECURITY.md](docs/SECURITY.md#secrets-management). |
-| Rollback | Previous image tag redeploy. Migrations are backward compatible (expand/contract), so rollback does not need a down-migration. |
+| Stage                   | Approach                                                                                                                                                                                                                                                                                                                                                                             |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Local dev               | `docker compose up` (Postgres, Redis, Mailpit ❓, optional `observability` profile) with ports bound to **127.0.0.1**. API and web run on the host with `tsx watch` / `vite`.                                                                                                                                                                                                        |
+| CI                      | GitHub Actions: install (frozen lockfile) → lint → typecheck → unit → integration (service containers) → build → OpenAPI diff → dependency/secret/image scans → Docker build. Actions are pinned by commit SHA. `permissions: contents: read` by default.                                                                                                                            |
+| Images                  | Multi-stage: `node:26-trixie-slim` (or `bookworm`) build stage → `gcr.io/distroless/nodejs26-debian*` or `node:26-*-slim` runtime (same libc, see C8). Non-root user, no shell/package manager in runtime where possible, `NODE_ENV=production`, prod dependencies only, read-only root FS, `HEALTHCHECK` (or orchestrator probes). Tag with the git SHA. Never `latest` in deploys. |
+| Prod-like (single host) | `docker-compose.prod.yml`: proxy (Caddy ❓) publishes 80/443. `api` (≥2 replicas), `worker`, `postgres`, `redis` on an internal network with **no published ports**. Secrets come from Docker secrets or env files outside the repo.                                                                                                                                                 |
+| Migrations              | A one-off `migrate` service/job runs before the new API version starts (expand/contract keeps old and new versions compatible).                                                                                                                                                                                                                                                      |
+| HTTPS                   | TLS terminated at the proxy. HSTS (`max-age=31536000; includeSubDomains` after verification, then consider preload). HTTP → HTTPS redirect.                                                                                                                                                                                                                                          |
+| Secrets                 | Dev: `.env` (git-ignored). Prod: secret manager or Docker secrets. Separate credentials per environment. Rotation procedure documented in [docs/SECURITY.md](docs/SECURITY.md#secrets-management).                                                                                                                                                                                   |
+| Rollback                | Previous image tag redeploy. Migrations are backward compatible (expand/contract), so rollback does not need a down-migration.                                                                                                                                                                                                                                                       |
 
 ---
 
 ## 20. Implementation status tracker
 
-| Area | Status |
-|---|---|
-| Documentation baseline (this file + `docs/*`) | ✅ Implemented (2026-12-09) |
-| Monorepo, tooling, Docker dev env (Phase 1) | 📋 Proposed |
-| Authentication (Phase 2) | 📋 Proposed |
-| Security hardening (Phase 3) | 📋 Proposed |
-| Projects, tasks, RBAC (Phase 4) | 📋 Proposed |
-| Caching and query optimization (Phase 5) | 📋 Proposed |
-| Quality: tests, load tests, observability (Phase 6) | 📋 Proposed |
-| Production readiness (Phase 7) | 📋 Proposed |
-| MFA (Phase 8, optional) | 📋 Proposed |
+| Area                                                | Status                                                       |
+| --------------------------------------------------- | ------------------------------------------------------------ |
+| Documentation baseline (this file + `docs/*`)       | ✅ Implemented (2026-12-09)                                  |
+| Monorepo, tooling, Docker dev env (Phase 1)         | 🟡 In progress: CI green, awaiting local Docker verification |
+| Authentication (Phase 2)                            | 📋 Proposed                                                  |
+| Security hardening (Phase 3)                        | 📋 Proposed                                                  |
+| Projects, tasks, RBAC (Phase 4)                     | 📋 Proposed                                                  |
+| Caching and query optimization (Phase 5)            | 📋 Proposed                                                  |
+| Quality: tests, load tests, observability (Phase 6) | 📋 Proposed                                                  |
+| Production readiness (Phase 7)                      | 📋 Proposed                                                  |
+| MFA (Phase 8, optional)                             | 📋 Proposed                                                  |
 
 Phase details and acceptance criteria: [docs/ROADMAP.md](docs/ROADMAP.md).

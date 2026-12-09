@@ -1,10 +1,10 @@
 # ForgeStack — Architecture
 
-| | |
-|---|---|
-| **Status** | 📋 Proposed design. **Nothing described here is implemented yet.** |
-| **Last reviewed** | 2026-12-09 |
-| **Parent** | [STACK.md](../STACK.md) (authoritative on technology choices) |
+|                   |                                                                    |
+| ----------------- | ------------------------------------------------------------------ |
+| **Status**        | 📋 Proposed design. **Nothing described here is implemented yet.** |
+| **Last reviewed** | 2026-12-09                                                         |
+| **Parent**        | [STACK.md](../STACK.md) (authoritative on technology choices)      |
 
 ## Contents
 
@@ -74,16 +74,16 @@ All Node processes ──OTLP──▶ OpenTelemetry Collector ──▶ metrics
 
 ## Component responsibilities
 
-| Component | Responsibilities | Explicitly NOT responsible for |
-|---|---|---|
-| **React SPA** (`apps/web`) | Rendering, routing, forms with client-side Zod validation, calling the API, caching server state (TanStack Query), loading/error/empty states, accessibility | Authorization decisions (UI hiding is cosmetic), storing credentials, business rules |
-| **Reverse proxy** | TLS termination, HTTP→HTTPS, HSTS, serving hashed static assets with long cache, `index.html` with `no-cache` and the SPA's CSP, routing `/api/*`, upstream timeouts, coarse body-size cap, access logs | Application auth, business logic |
-| **Fastify API** (`apps/api`) | Validation, authentication, authorization, business logic, transactions, cache management, rate limiting, audit logging, outbox writes, security headers on API responses, OpenAPI | Serving the SPA, sending email synchronously |
-| **Outbox worker** | Claiming and executing pending outbox jobs (emails, notifications fan-out), retries with backoff, dead-lettering | Handling HTTP traffic |
-| **PostgreSQL** | Persistent business data, sessions, tokens (hashed), audit logs, outbox, relational integrity, constraints | Caching |
-| **Redis** | Session-lookup cache, permission cache, response/aggregate cache, rate-limit counters, short locks | Any data that cannot be lost |
-| **OTel Collector** | Receiving OTLP, batching, tail sampling, exporting to backends | — |
-| **`packages/shared`** | Zod schemas, DTO types, error codes, enums (task status, roles), constants (pagination limits) | Runtime I/O, Node- or DOM-specific code |
+| Component                    | Responsibilities                                                                                                                                                                                        | Explicitly NOT responsible for                                                       |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| **React SPA** (`apps/web`)   | Rendering, routing, forms with client-side Zod validation, calling the API, caching server state (TanStack Query), loading/error/empty states, accessibility                                            | Authorization decisions (UI hiding is cosmetic), storing credentials, business rules |
+| **Reverse proxy**            | TLS termination, HTTP→HTTPS, HSTS, serving hashed static assets with long cache, `index.html` with `no-cache` and the SPA's CSP, routing `/api/*`, upstream timeouts, coarse body-size cap, access logs | Application auth, business logic                                                     |
+| **Fastify API** (`apps/api`) | Validation, authentication, authorization, business logic, transactions, cache management, rate limiting, audit logging, outbox writes, security headers on API responses, OpenAPI                      | Serving the SPA, sending email synchronously                                         |
+| **Outbox worker**            | Claiming and executing pending outbox jobs (emails, notifications fan-out), retries with backoff, dead-lettering                                                                                        | Handling HTTP traffic                                                                |
+| **PostgreSQL**               | Persistent business data, sessions, tokens (hashed), audit logs, outbox, relational integrity, constraints                                                                                              | Caching                                                                              |
+| **Redis**                    | Session-lookup cache, permission cache, response/aggregate cache, rate-limit counters, short locks                                                                                                      | Any data that cannot be lost                                                         |
+| **OTel Collector**           | Receiving OTLP, batching, tail sampling, exporting to backends                                                                                                                                          | —                                                                                    |
+| **`packages/shared`**        | Zod schemas, DTO types, error codes, enums (task status, roles), constants (pagination limits)                                                                                                          | Runtime I/O, Node- or DOM-specific code                                              |
 
 ---
 
@@ -112,15 +112,15 @@ flowchart TD
   end
 ```
 
-| Module | Owns tables | Public API (`index.ts`) examples |
-|---|---|---|
-| `auth` | `sessions`, `email_verification_tokens`, `password_reset_tokens`, `login_attempts` (optional) | `authenticateRequest(token)`, `revokeAllSessions(userId)`, `rotateSession(...)` |
-| `users` | `users` | `getUserById`, `getUsersByIds` (batch), `updateProfile` |
-| `projects` | `projects`, `project_members` | `getMembership(userId, projectId)`, `assertProjectPermission(actor, projectId, permission)` |
-| `tasks` | `tasks` | `countTasksByStatus(projectIds)` (for dashboard) |
-| `notifications` | `notifications` | `createNotification(tx, …)` |
-| `dashboard` | — (read model) | — |
-| `audit` | `audit_logs` | `record(tx, event)` |
+| Module          | Owns tables                                                                                   | Public API (`index.ts`) examples                                                            |
+| --------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `auth`          | `sessions`, `email_verification_tokens`, `password_reset_tokens`, `login_attempts` (optional) | `authenticateRequest(token)`, `revokeAllSessions(userId)`, `rotateSession(...)`             |
+| `users`         | `users`                                                                                       | `getUserById`, `getUsersByIds` (batch), `updateProfile`                                     |
+| `projects`      | `projects`, `project_members`                                                                 | `getMembership(userId, projectId)`, `assertProjectPermission(actor, projectId, permission)` |
+| `tasks`         | `tasks`                                                                                       | `countTasksByStatus(projectIds)` (for dashboard)                                            |
+| `notifications` | `notifications`                                                                               | `createNotification(tx, …)`                                                                 |
+| `dashboard`     | — (read model)                                                                                | —                                                                                           |
+| `audit`         | `audit_logs`                                                                                  | `record(tx, event)`                                                                         |
 
 Rules (from [STACK.md §6.1](../STACK.md#61-module-boundaries-api)): modules talk only through `index.ts`, there are no cycles, infrastructure never imports modules, and cross-module side effects go through the outbox.
 
@@ -279,16 +279,16 @@ Two layers:
 1. **Global role** (`users.role`): `user` | `admin`. Admins can access the admin user list and audit log viewer. Admin does **not** implicitly grant access to project content (least privilege). A separate, audited "support access" feature would be required for that.
 2. **Project role** (`project_members.role`):
 
-| Permission | owner | admin | member | viewer |
-|---|:-:|:-:|:-:|:-:|
-| View project & tasks | ✔ | ✔ | ✔ | ✔ |
-| Create/edit tasks | ✔ | ✔ | ✔ | — |
-| Delete any task | ✔ | ✔ | — | — |
-| Delete own task | ✔ | ✔ | ✔ | — |
-| Manage members (≤ own role) | ✔ | ✔ | — | — |
-| Edit project settings | ✔ | ✔ | — | — |
-| Archive / delete project | ✔ | — | — | — |
-| Transfer ownership | ✔ | — | — | — |
+| Permission                  | owner | admin | member | viewer |
+| --------------------------- | :---: | :---: | :----: | :----: |
+| View project & tasks        |   ✔   |   ✔   |   ✔    |   ✔    |
+| Create/edit tasks           |   ✔   |   ✔   |   ✔    |   —    |
+| Delete any task             |   ✔   |   ✔   |   —    |   —    |
+| Delete own task             |   ✔   |   ✔   |   ✔    |   —    |
+| Manage members (≤ own role) |   ✔   |   ✔   |   —    |   —    |
+| Edit project settings       |   ✔   |   ✔   |   —    |   —    |
+| Archive / delete project    |   ✔   |   —   |   —    |   —    |
+| Transfer ownership          |   ✔   |   —   |   —    |   —    |
 
 Implementation:
 
@@ -452,11 +452,11 @@ Handlers must be **idempotent** because delivery is at-least-once. Done rows are
 
 The architecture leaves room for growth without a rewrite:
 
-| Future need | Path |
-|---|---|
+| Future need                   | Path                                                                                                                                                                                                                         |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Organizations / multi-tenancy | Add `organizations` + `organization_members`, add `organization_id` to `projects`, add the tenant to every scoped query. Postgres Row-Level Security as defence in depth (requires `SET LOCAL app.user_id` per transaction). |
-| Real-time updates | SSE endpoint + Redis pub/sub fan-out across replicas. |
-| Heavy background jobs | Outbox stays the source of reliability. BullMQ ❓ only if throughput needs it. |
-| Attachments | Object storage (S3-compatible) with pre-signed URLs, following the controls in [SECURITY.md](SECURITY.md#malicious-file-uploads). |
-| Extracting a service | A module with a clean `index.ts`, its own tables and outbox-based events is already shaped for extraction. Extract only with measured need. |
-| Different product domain | `auth`, `users`, `audit`, `notifications` and infrastructure are domain-agnostic. Replace `projects`/`tasks`/`dashboard`. |
+| Real-time updates             | SSE endpoint + Redis pub/sub fan-out across replicas.                                                                                                                                                                        |
+| Heavy background jobs         | Outbox stays the source of reliability. BullMQ ❓ only if throughput needs it.                                                                                                                                               |
+| Attachments                   | Object storage (S3-compatible) with pre-signed URLs, following the controls in [SECURITY.md](SECURITY.md#malicious-file-uploads).                                                                                            |
+| Extracting a service          | A module with a clean `index.ts`, its own tables and outbox-based events is already shaped for extraction. Extract only with measured need.                                                                                  |
+| Different product domain      | `auth`, `users`, `audit`, `notifications` and infrastructure are domain-agnostic. Replace `projects`/`tasks`/`dashboard`.                                                                                                    |

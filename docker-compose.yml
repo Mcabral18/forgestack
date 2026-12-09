@@ -1,0 +1,70 @@
+# Development environment: PostgreSQL + Redis.
+# Ports are bound to 127.0.0.1 ONLY: Docker port publishing bypasses host firewalls (STACK.md R6).
+# Variables come from ./.env (copy .env.example).
+name: forgestack
+
+services:
+  postgres:
+    image: postgres:18.7-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: forgestack
+      POSTGRES_USER: forgestack_owner
+      POSTGRES_PASSWORD: ${POSTGRES_OWNER_PASSWORD:?set POSTGRES_OWNER_PASSWORD in .env}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+      POSTGRES_MIGRATOR_PASSWORD: ${POSTGRES_MIGRATOR_PASSWORD:?set POSTGRES_MIGRATOR_PASSWORD in .env}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?set POSTGRES_APP_PASSWORD in .env}
+      POSTGRES_READONLY_PASSWORD: ${POSTGRES_READONLY_PASSWORD:?set POSTGRES_READONLY_PASSWORD in .env}
+    command:
+      - postgres
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - log_min_duration_statement=250
+    ports:
+      - '127.0.0.1:5432:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U forgestack_owner -d forgestack']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [internal]
+
+  redis:
+    image: redis:8.6.10-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
+    # The default user is disabled; the app user cannot run dangerous commands (SECURITY.md).
+    command:
+      - sh
+      - -c
+      - >-
+        exec redis-server
+        --protected-mode yes
+        --appendonly no
+        --maxmemory 256mb
+        --maxmemory-policy volatile-lru
+        --user default off
+        --user forgestack on ">$$REDIS_PASSWORD" "~*" "&*" +@all -@dangerous +info "+client|setname" "+client|setinfo"
+    ports:
+      - '127.0.0.1:6379:6379'
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'redis-cli --no-auth-warning --user forgestack --pass "$$REDIS_PASSWORD" ping | grep -q PONG',
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [internal]
+
+volumes:
+  postgres-data:
+
+networks:
+  internal:
