@@ -29,7 +29,9 @@ try {
   });
   console.log('Migrations applied.');
 } catch (error) {
-  console.error('Migration failed:', error instanceof Error ? error.message : error);
+  // Drizzle wraps driver errors: print the underlying PostgreSQL message too (no credentials).
+  const cause = error instanceof Error && error.cause instanceof Error ? error.cause.message : '';
+  console.error('Migration failed:', error instanceof Error ? error.message : error, cause);
   process.exitCode = 1;
 } finally {
   await pool.end();

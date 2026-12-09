@@ -25,6 +25,9 @@ CREATE ROLE forgestack_readonly LOGIN PASSWORD :'readonly_password';
 REVOKE ALL ON SCHEMA public FROM PUBLIC;
 REVOKE ALL ON DATABASE :"db_name" FROM PUBLIC;
 GRANT CONNECT ON DATABASE :"db_name" TO forgestack_migrator, forgestack_app, forgestack_readonly;
+-- The migrator runs DDL. PostgreSQL checks CREATE on the database even for
+-- CREATE SCHEMA IF NOT EXISTS (used by drizzle's migrator), so grant it to the migrator only.
+GRANT CREATE ON DATABASE :"db_name" TO forgestack_migrator;
 
 -- Schemas: owned by the migrator, which runs all DDL --------------------------------------
 CREATE SCHEMA app AUTHORIZATION forgestack_migrator;
