@@ -50,15 +50,19 @@ Do the steps in order. Values marked 🔒 are secrets: paste them only into the 
 
 ### 1. Neon (PostgreSQL)
 
-1. Create a project at <https://console.neon.tech>: **Postgres 18**, region **AWS Europe (Frankfurt)**, database `neondb`.
+> ✅ **Done 2026-12-09** for project `green-pond-34384177` (PostgreSQL 18, London): roles created via SQL (no `neon_superuser` membership), migration `0000_init_users` applied, app role verified (DML only, `statement_timeout` 5 s), GitHub secret `MIGRATOR_DATABASE_URL` set in environment `staging`. The generated connection strings are in the git-ignored `.env.staging` on the owner's machine.
+>
+> Use `sslmode=verify-full`: `pg` treats `require` as `verify-full` today, but will switch to weaker libpq semantics in its next major version.
+
+1. Create a project at <https://console.neon.tech>: **Postgres 18**, a European region (Frankfurt is closest to Render's Frankfurt region; London also works, at about 10–15 ms more latency), database `neondb`.
 2. Generate three strong passwords locally:
    ```bash
    node -e "console.log(require('crypto').randomBytes(24).toString('base64url'))"
    ```
 3. Open the **SQL Editor**, paste [`docs/deploy/neon-setup.sql`](deploy/neon-setup.sql), replace the three `REPLACE_ME` values, and run it. The final query must list the three `forgestack_*` roles with **no** `neon_superuser` membership.
 4. From **Connect**, copy the **direct** connection host (no `-pooler` in the hostname) and build:
-   - 🔒 `DATABASE_URL = postgres://forgestack_app:<app-password>@<host>/neondb?sslmode=require`
-   - 🔒 `MIGRATOR_DATABASE_URL = postgres://forgestack_migrator:<migrator-password>@<host>/neondb?sslmode=require`
+   - 🔒 `DATABASE_URL = postgres://forgestack_app:<app-password>@<host>/neondb?sslmode=verify-full`
+   - 🔒 `MIGRATOR_DATABASE_URL = postgres://forgestack_migrator:<migrator-password>@<host>/neondb?sslmode=verify-full`
 
 ### 2. Upstash (Redis)
 
