@@ -49,7 +49,7 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 
 ## Phase 1 — Foundation 🟡
 
-> **Status:** code complete on branch `feat/phase-1-foundation`. Items marked [x] are verified by tests that pass locally. Items still [ ] need Docker (integration tests) or a green CI run.
+> **Status:** code complete. CI is green on [PR #1](https://github.com/Mcabral18/forgestack/pull/1). Two criteria remain, and both need a manual run on a developer machine with Docker: the clean-clone setup and `docker compose ps`.
 
 **Goal:** a running, linted, type-checked, tested skeleton with the database and Redis wired, and **no business features**.
 
@@ -70,14 +70,14 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 **Acceptance criteria**
 
 - [ ] `pnpm install && docker compose up -d && pnpm dev` starts API and web from a clean clone, following README instructions only.
-- [ ] `GET /health/ready` returns 200 when Postgres and Redis are up and 503 within 1 s when either is stopped.
+- [x] `GET /health/ready` returns 200 when Postgres and Redis are up and 503 within 1 s when either is stopped. _Evidence: `test/integration/readiness.int.test.ts` (CI), `test/unit/app.test.ts`._
 - [x] Invalid/missing env variable → process exits at startup with a clear message (not a stack trace containing values). _Evidence: `test/unit/env.test.ts`, `test/unit/server-process.test.ts`._
 - [x] An unknown route returns the standard error envelope with `requestId`. A thrown unexpected error returns a generic 500 and logs the stack server-side only. _Evidence: `test/unit/app.test.ts`._
-- [ ] `SIGTERM` during an in-flight request: the request completes, then the process exits 0. _In-flight drain verified locally (`app.test.ts`). The process-level SIGTERM test runs only on Linux CI._
-- [ ] The app connects to Postgres as `forgestack_app`, which **cannot** run `CREATE TABLE` (asserted by a test).
+- [x] `SIGTERM` during an in-flight request: the request completes, then the process exits 0. _Evidence: `app.test.ts` (in-flight drain), `server-process.test.ts` (exit 0 on SIGTERM; runs on Linux CI)._
+- [x] The app connects to Postgres as `forgestack_app`, which **cannot** run `CREATE TABLE` (asserted by a test). _Evidence: `test/integration/least-privilege.int.test.ts` (CI), which also checks that the Redis user gets NOPERM on FLUSHALL/CONFIG/KEYS._
 - [ ] `docker compose ps` shows DB/Redis ports bound to `127.0.0.1` only.
 - [x] `any` lint rule active. Importing another module's repository fails lint (verified with a temporary violating file).
-- [ ] CI is green.
+- [x] CI is green (PR #1).
 
 **Exercises**
 

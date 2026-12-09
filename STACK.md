@@ -720,16 +720,16 @@ All developers and AI agents **must**:
 
 ## 20. Implementation status tracker
 
-| Area                                                | Status                                                                   |
-| --------------------------------------------------- | ------------------------------------------------------------------------ |
-| Documentation baseline (this file + `docs/*`)       | ✅ Implemented (2026-12-09)                                              |
-| Monorepo, tooling, Docker dev env (Phase 1)         | 🟡 In progress: code complete, awaiting CI and local Docker verification |
-| Authentication (Phase 2)                            | 📋 Proposed                                                              |
-| Security hardening (Phase 3)                        | 📋 Proposed                                                              |
-| Projects, tasks, RBAC (Phase 4)                     | 📋 Proposed                                                              |
-| Caching and query optimization (Phase 5)            | 📋 Proposed                                                              |
-| Quality: tests, load tests, observability (Phase 6) | 📋 Proposed                                                              |
-| Production readiness (Phase 7)                      | 📋 Proposed                                                              |
-| MFA (Phase 8, optional)                             | 📋 Proposed                                                              |
+| Area                                                | Status                                                       |
+| --------------------------------------------------- | ------------------------------------------------------------ |
+| Documentation baseline (this file + `docs/*`)       | ✅ Implemented (2026-12-09)                                  |
+| Monorepo, tooling, Docker dev env (Phase 1)         | 🟡 In progress: CI green, awaiting local Docker verification |
+| Authentication (Phase 2)                            | 📋 Proposed                                                  |
+| Security hardening (Phase 3)                        | 📋 Proposed                                                  |
+| Projects, tasks, RBAC (Phase 4)                     | 📋 Proposed                                                  |
+| Caching and query optimization (Phase 5)            | 📋 Proposed                                                  |
+| Quality: tests, load tests, observability (Phase 6) | 📋 Proposed                                                  |
+| Production readiness (Phase 7)                      | 📋 Proposed                                                  |
+| MFA (Phase 8, optional)                             | 📋 Proposed                                                  |
 
 Phase details and acceptance criteria: [docs/ROADMAP.md](docs/ROADMAP.md).
