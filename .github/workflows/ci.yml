@@ -72,6 +72,29 @@ jobs:
       - name: Build
         run: pnpm build
 
+      - name: Build API image
+        run: docker build -f apps/api/Dockerfile -t forgestack-api:ci .
+
+      - name: Smoke-test API image
+        run: |
+          docker run -d --name api --network host \
+            -e APP_ORIGIN -e DATABASE_URL -e REDIS_URL -e PORT=3001 \
+            forgestack-api:ci
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:3001/health/ready > /dev/null && break
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:3001/health/ready
+          curl -fsS http://127.0.0.1:3001/api/v1/meta
+          # Runs as non-root and cannot modify its own code.
+          test "$(docker exec api id -u)" != "0"
+          if docker exec api sh -c "touch /app/apps/api/dist/tamper" 2>/dev/null; then
+            echo "Application files are writable by the runtime user" >&2
+            exit 1
+          fi
+
       - name: Container logs on failure
         if: failure()
-        run: docker compose logs --no-color
+        run: |
+          docker compose logs --no-color
+          docker logs api || true

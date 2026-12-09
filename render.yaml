@@ -1,0 +1,34 @@
+# Render Blueprint for the ForgeStack API (staging, free plan).
+# Docs: https://render.com/docs/blueprint-spec
+# Deploys are triggered by .github/workflows/deploy.yml AFTER CI passes and migrations run,
+# so Render's own auto-deploy is turned off.
+services:
+  - type: web
+    name: forgestack-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: main
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    autoDeployTrigger: 'off'
+    # Liveness only: readiness pings Redis and would burn the Upstash free command quota.
+    healthCheckPath: /health/live
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: LOG_LEVEL
+        value: info
+      - key: ENABLE_API_DOCS
+        value: 'false'
+      - key: DB_POOL_MAX
+        value: '5'
+      # Set in the Render dashboard (never committed):
+      - key: APP_ORIGIN
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
