@@ -13,9 +13,14 @@ import {
   markEmailVerified,
   setPasswordHash,
 } from '../users/index.js';
-import { SEND_VERIFICATION_EMAIL_JOB } from './emails.js';
+import { SEND_PASSWORD_RESET_EMAIL_JOB, SEND_VERIFICATION_EMAIL_JOB } from './emails.js';
 import { checkPasswordPolicy, type PasswordHasher } from './password.js';
-import { consumeVerificationToken } from './repository.js';
+import {
+  consumeToken,
+  deleteSessionsOfUser,
+  findValidToken,
+  supersedeTokens,
+} from './repository.js';
 import type { SessionService } from './sessions.js';
 
 /** Same text whether or not the address has an account (no enumeration). */
@@ -32,6 +37,19 @@ export type RequestContext = {
 const invalidCredentials = () =>
   new AppError('INVALID_CREDENTIALS', 401, 'Invalid email or password');
 
+const invalidToken = () =>
+  new AppError('INVALID_TOKEN', 400, 'This link is invalid or has expired.');
+
+/** Rejects a new password that breaks the policy (STACK.md §11.4), before any hashing. */
+export function assertPasswordPolicy(password: string, path = 'body.password'): void {
+  const violation = checkPasswordPolicy(password);
+  if (violation) {
+    throw new AppError('VALIDATION_FAILED', 400, 'Request validation failed', {
+      details: [{ path, issue: violation }],
+    });
+  }
+}
+
 export type AuthService = ReturnType<typeof createAuthService>;
 
 export function createAuthService(deps: {
@@ -41,15 +59,6 @@ export function createAuthService(deps: {
   clock: Clock;
 }) {
   const { db, hasher, sessions, clock } = deps;
-
-  function assertPasswordPolicy(password: string): void {
-    const violation = checkPasswordPolicy(password);
-    if (violation) {
-      throw new AppError('VALIDATION_FAILED', 400, 'Request validation failed', {
-        details: [{ path: 'body.password', issue: violation }],
-      });
-    }
-  }
 
   return {
     /**
@@ -100,10 +109,8 @@ export function createAuthService(deps: {
     async verifyEmail(token: string, ctx: RequestContext): Promise<void> {
       const now = clock();
       await db.transaction(async (tx) => {
-        const userId = await consumeVerificationToken(tx, sha256(token), now);
-        if (!userId) {
-          throw new AppError('INVALID_TOKEN', 400, 'This link is invalid or has expired.');
-        }
+        const userId = await consumeToken(tx, 'verification', sha256(token), now);
+        if (!userId) throw invalidToken();
         await markEmailVerified(tx, userId, now);
         await recordAuditEvent(tx, {
           action: 'auth.email.verify',
@@ -211,6 +218,77 @@ export function createAuthService(deps: {
         ip: ctx.ip,
         requestId: ctx.requestId,
       });
+    },
+
+    /**
+     * Always "accepted". Sends a reset link only to an existing, active account; the token is
+     * created by the worker (docs/adr/0002).
+     */
+    async requestPasswordReset(email: string, ctx: RequestContext): Promise<void> {
+      const user = await findUserByEmailForAuth(db, email);
+      const known = user?.status === 'active';
+      await db.transaction(async (tx) => {
+        if (known) {
+          await enqueueOutboxJob(tx, {
+            type: SEND_PASSWORD_RESET_EMAIL_JOB,
+            payload: { userId: user.id },
+          });
+        }
+        await recordAuditEvent(tx, {
+          action: 'auth.password.reset.request',
+          actorId: known ? user.id : null,
+          ...(known ? {} : { metadata: { reason: 'unknown_or_inactive_account' } }),
+          ip: ctx.ip,
+          requestId: ctx.requestId,
+        });
+      });
+    },
+
+    /**
+     * Sets a new password with a reset token: single use, 30 min, newest link only. Every
+     * session of the account is revoked, and the owner is told by email.
+     */
+    async confirmPasswordReset(
+      input: { token: string; password: string },
+      ctx: RequestContext,
+    ): Promise<void> {
+      assertPasswordPolicy(input.password);
+      const tokenHash = sha256(input.token);
+      // Cheap check first, so an invalid token never costs an Argon2 hash.
+      if (!(await findValidToken(db, 'reset', tokenHash, clock()))) throw invalidToken();
+      const passwordHash = await hasher.hash(input.password);
+
+      const now = clock();
+      const revoked = await db.transaction(async (tx) => {
+        // The conditional UPDATE is the real check: a concurrent confirm loses here.
+        const userId = await consumeToken(tx, 'reset', tokenHash, now);
+        if (!userId) throw invalidToken();
+        const user = await findUserById(tx, userId);
+        if (user?.status !== 'active') throw invalidToken();
+
+        await supersedeTokens(tx, 'reset', userId, now);
+        await setPasswordHash(tx, userId, passwordHash, now);
+        // Following the link proved control of the inbox.
+        await markEmailVerified(tx, userId, now);
+        const hashes = await deleteSessionsOfUser(tx, userId);
+        await enqueueOutboxJob(
+          tx,
+          sendEmailJob({
+            template: 'password-changed',
+            to: user.email,
+            displayName: user.displayName,
+          }),
+        );
+        await recordAuditEvent(tx, {
+          action: 'auth.password.reset.complete',
+          actorId: userId,
+          metadata: { revokedSessions: hashes.length },
+          ip: ctx.ip,
+          requestId: ctx.requestId,
+        });
+        return hashes;
+      });
+      await sessions.evict(revoked);
     },
 
     async sessionUser(userId: string): Promise<SessionUser> {

@@ -2,6 +2,9 @@ import {
   acceptedResponseSchema,
   errorResponseSchema,
   loginBodySchema,
+  passwordResetConfirmBodySchema,
+  passwordResetRequestBodySchema,
+  reauthenticateBodySchema,
   registerBodySchema,
   resendVerificationBodySchema,
   sessionResponseSchema,
@@ -12,17 +15,19 @@ import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { AppError } from '../../shared/app-error.js';
+import type { AccountService } from './account-service.js';
 import { ACCEPTED_MESSAGE, type AuthService, type RequestContext } from './service.js';
 import { deriveCsrfToken } from './sessions.js';
 
 export type AuthRoutesOptions = {
   service: AuthService;
+  account: AccountService;
   cookieName: string;
   cookieOptions: CookieSerializeOptions;
   clearCookieOptions: CookieSerializeOptions;
 };
 
-function requestContext(request: FastifyRequest): RequestContext {
+export function requestContext(request: FastifyRequest): RequestContext {
   const userAgent = request.headers['user-agent'];
   return {
     ip: request.ip || null,
@@ -31,8 +36,8 @@ function requestContext(request: FastifyRequest): RequestContext {
   };
 }
 
-const accepted = { success: true as const, data: { message: ACCEPTED_MESSAGE } };
-const errors = {
+export const accepted = { success: true as const, data: { message: ACCEPTED_MESSAGE } };
+export const errors = {
   400: errorResponseSchema,
   401: errorResponseSchema,
   403: errorResponseSchema,
@@ -44,7 +49,7 @@ const errors = {
  * Rate limits and CSRF enforcement arrive in Phase 3.
  */
 export const authRoutes: FastifyPluginCallbackZod<AuthRoutesOptions> = (app, options, done) => {
-  const { service, cookieName, cookieOptions, clearCookieOptions } = options;
+  const { service, account, cookieName, cookieOptions, clearCookieOptions } = options;
 
   // Auth responses carry personal data or tokens: never cache them anywhere.
   app.addHook('onSend', (_request, reply, payload, next) => {
@@ -97,6 +102,62 @@ export const authRoutes: FastifyPluginCallbackZod<AuthRoutesOptions> = (app, opt
     async (request, reply) => {
       await service.resendVerification(request.body.email);
       return reply.status(202).send(accepted);
+    },
+  );
+
+  app.post(
+    '/password-reset/request',
+    {
+      schema: {
+        tags: ['auth'],
+        summary: 'Send a password reset link (same answer for every address)',
+        body: passwordResetRequestBodySchema,
+        response: { 202: acceptedResponseSchema, ...errors },
+      },
+    },
+    async (request, reply) => {
+      await service.requestPasswordReset(request.body.email, requestContext(request));
+      return reply.status(202).send(accepted);
+    },
+  );
+
+  app.post(
+    '/password-reset/confirm',
+    {
+      schema: {
+        tags: ['auth'],
+        summary: 'Set a new password with the token from the email; signs out every session',
+        body: passwordResetConfirmBodySchema,
+        response: { 200: acceptedResponseSchema, ...errors },
+      },
+    },
+    async (request, reply) => {
+      await service.confirmPasswordReset(request.body, requestContext(request));
+      // Every session was revoked, including any this browser had.
+      void reply.clearCookie(cookieName, clearCookieOptions);
+      return {
+        success: true as const,
+        data: { message: 'Your password was changed. Please sign in again.' },
+      };
+    },
+  );
+
+  app.post(
+    '/reauthenticate',
+    {
+      preHandler: app.authenticate,
+      schema: {
+        tags: ['auth'],
+        summary: 'Step-up: re-enter the password before a sensitive action',
+        body: reauthenticateBodySchema,
+        response: { 204: z.null(), ...errors },
+      },
+    },
+    async (request, reply) => {
+      const session = request.session;
+      if (!session) throw new AppError('UNAUTHENTICATED', 401, 'Authentication required');
+      await account.reauthenticate(session, request.body.password, requestContext(request));
+      return reply.status(204).send(null);
     },
   );
 

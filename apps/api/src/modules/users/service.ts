@@ -3,6 +3,7 @@ import {
   insertUser,
   selectUserByEmail,
   selectUserById,
+  selectUserWithPasswordById,
   updateEmailVerifiedAt,
   updatePasswordHash,
   type UserRecord,
@@ -42,4 +43,9 @@ export function setPasswordHash(
   now: Date,
 ): Promise<void> {
   return updatePasswordHash(db, id, passwordHash, now);
+}
+
+/** Includes the password hash: for step-up and password change only. */
+export function findUserByIdForAuth(db: DbExecutor, id: string): Promise<UserWithPassword | null> {
+  return selectUserWithPasswordById(db, id);
 }

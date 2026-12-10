@@ -63,3 +63,47 @@ export type SessionResponse = z.infer<typeof sessionResponseSchema>;
 /** Identical body for existing and unknown emails (no account enumeration). */
 export const acceptedResponseSchema = successResponseSchema(z.object({ message: z.string() }));
 export type AcceptedResponse = z.infer<typeof acceptedResponseSchema>;
+
+// --- Password reset, password change, step-up, sessions (Phase 2c) ---------------------------
+
+export const passwordResetRequestBodySchema = z.object({ email: emailSchema });
+export type PasswordResetRequestBody = z.infer<typeof passwordResetRequestBodySchema>;
+
+export const passwordResetConfirmBodySchema = z.object({
+  token: emailTokenSchema,
+  password: passwordInputSchema,
+});
+export type PasswordResetConfirmBody = z.infer<typeof passwordResetConfirmBodySchema>;
+
+export const changePasswordBodySchema = z.object({
+  currentPassword: passwordInputSchema,
+  newPassword: passwordInputSchema,
+});
+export type ChangePasswordBody = z.infer<typeof changePasswordBodySchema>;
+
+/** Step-up: re-enter the password before a sensitive action (STACK.md §11.2). */
+export const reauthenticateBodySchema = z.object({ password: passwordInputSchema });
+export type ReauthenticateBody = z.infer<typeof reauthenticateBodySchema>;
+
+/** One of the caller's own sessions. Never includes the token or its hash. */
+export const sessionListItemSchema = z.object({
+  id: z.uuid(),
+  current: z.boolean(),
+  userAgent: z.string().nullable(),
+  ip: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+  lastSeenAt: z.iso.datetime(),
+});
+export type SessionListItem = z.infer<typeof sessionListItemSchema>;
+
+export const sessionListResponseSchema = successResponseSchema(
+  z.object({ sessions: z.array(sessionListItemSchema) }),
+);
+export type SessionListResponse = z.infer<typeof sessionListResponseSchema>;
+
+export const sessionIdParamsSchema = z.object({ id: z.uuid() });
+
+export const revokedSessionsResponseSchema = successResponseSchema(
+  z.object({ revoked: z.number().int().nonnegative() }),
+);
+export type RevokedSessionsResponse = z.infer<typeof revokedSessionsResponseSchema>;

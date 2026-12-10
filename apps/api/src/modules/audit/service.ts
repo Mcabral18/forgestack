@@ -15,6 +15,8 @@ export const AUDIT_ACTIONS = [
   'auth.password.reset.complete',
   'auth.password.change',
   'auth.session.revoke',
+  'auth.reauthenticate',
+  'auth.reauthenticate.failure',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

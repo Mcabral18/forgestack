@@ -2,6 +2,7 @@ export {
   createUser,
   findUserByEmailForAuth,
   findUserById,
+  findUserByIdForAuth,
   markEmailVerified,
   setPasswordHash,
   type UserRecord,

@@ -73,3 +73,15 @@ export async function updatePasswordHash(
 ): Promise<void> {
   await db.update(users).set({ passwordHash, updatedAt: now }).where(eq(users.id, id));
 }
+
+export async function selectUserWithPasswordById(
+  db: DbExecutor,
+  id: string,
+): Promise<UserWithPassword | null> {
+  const [row] = await db
+    .select({ ...publicColumns, passwordHash: users.passwordHash })
+    .from(users)
+    .where(eq(users.id, id))
+    .limit(1);
+  return row ?? null;
+}
