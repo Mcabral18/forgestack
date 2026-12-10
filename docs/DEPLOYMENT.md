@@ -117,7 +117,7 @@ gh secret set RENDER_DEPLOY_HOOK_URL --env staging
 - [x] `https://<vercel-url>/api/v1/meta` returns the success envelope (proxied by Vercel).
 - [x] `https://<vercel-url>/api/docs` returns 404 (docs are disabled in production).
 - [x] Response headers on `/` include the CSP and `X-Frame-Options: DENY`.
-- [ ] A push to `main` runs CI, then **Deploy (staging)**: migrations, then the Render deploy.
+- [x] A push to `main` runs CI, then **Deploy (staging)**: migrations, then the Render deploy. Verified 2026-12-10 on the PR #3 merge (CI run 48436644640 → Deploy run 48436925014; deploy hook called; `/health/ready` 200).
 - [x] In the Neon SQL editor, `SELECT * FROM drizzle.__drizzle_migrations` lists the applied migrations.
 
 ## Observed behaviour (2026-12-10)
