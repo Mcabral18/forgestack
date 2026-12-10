@@ -215,14 +215,15 @@ Flows and diagrams: [ARCHITECTURE.md → Authentication flow](ARCHITECTURE.md#au
 
 ### Token handling (verification, reset)
 
-| Property     | Email verification                                             | Password reset                                                     |
-| ------------ | -------------------------------------------------------------- | ------------------------------------------------------------------ |
-| Entropy      | 32 random bytes                                                | 32 random bytes                                                    |
-| Storage      | `sha256(token)`                                                | `sha256(token)`                                                    |
-| Lifetime     | 24 h                                                           | 30 min                                                             |
-| Single use   | `used_at` set atomically in a conditional `UPDATE … RETURNING` | same                                                               |
-| Supersession | New request invalidates previous unused tokens                 | same                                                               |
-| Side effects | Sets `email_verified_at`                                       | Sets password, **revokes all sessions**, audit, notification email |
+| Property     | Email verification                                                                                                                                                                                               | Password reset                                                     |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Entropy      | 32 random bytes                                                                                                                                                                                                  | 32 random bytes                                                    |
+| Storage      | `sha256(token)`                                                                                                                                                                                                  | `sha256(token)`                                                    |
+| Lifetime     | 24 h                                                                                                                                                                                                             | 30 min                                                             |
+| Single use   | `used_at` set atomically in a conditional `UPDATE … RETURNING`                                                                                                                                                   | same                                                               |
+| Supersession | New request invalidates previous unused tokens                                                                                                                                                                   | same                                                               |
+| Side effects | Sets `email_verified_at`                                                                                                                                                                                         | Sets password, **revokes all sessions**, audit, notification email |
+| Created by   | The outbox worker, when it sends the email. The plaintext token exists only in worker memory and in the email, never in the database or the outbox ([ADR 0002](adr/0002-email-tokens-created-by-the-worker.md)). | same                                                               |
 
 ### Email change (Phase 4+)
 

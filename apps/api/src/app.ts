@@ -15,6 +15,7 @@ import { createDatabase, type Database } from './infrastructure/database/client.
 import { buildLoggerOptions } from './infrastructure/logging/logger.js';
 import { createRedis, type RedisConnection } from './infrastructure/redis/client.js';
 import { systemRoutes } from './modules/system/index.js';
+import { createOutbox, type RunningOutbox } from './outbox-handlers.js';
 import { errorHandlerPlugin } from './plugins/error-handler.js';
 import { healthPlugin } from './plugins/health.js';
 import { requestContextPlugin } from './plugins/request-context.js';
@@ -61,6 +62,24 @@ function throttled(windowMs: number, log: (error: Error) => void): (error: Error
   };
 }
 
+function createInProcessOutbox(
+  app: FastifyInstance,
+  config: Config,
+  deps: AppDependencies,
+): RunningOutbox {
+  const { db } = deps.database;
+  if (!db || !config.email) {
+    throw new Error('OUTBOX_WORKER_IN_PROCESS needs a real database and SMTP configuration');
+  }
+  const logger = app.log.child({ process: 'outbox-worker' });
+  const outbox = createOutbox({ db, config, email: config.email, logger });
+  app.addHook('onReady', (done) => {
+    outbox.worker.start();
+    done();
+  });
+  return outbox;
+}
+
 /**
  * Builds a fully configured Fastify instance WITHOUT listening, so tests can use `app.inject()`.
  * The app owns its dependencies and closes them in `onClose`.
@@ -104,7 +123,13 @@ export function buildApp({ config, dependencies }: BuildAppOptions): FastifyInst
     }),
   };
 
+  // Staging only: run the outbox worker inside this process (docs/adr/0001).
+  const inProcessOutbox =
+    config.outboxWorkerInProcess && config.email ? createInProcessOutbox(app, config, deps) : null;
+
   app.addHook('onClose', async () => {
+    // The worker uses the database: stop it (and let its batch finish) before closing the pool.
+    await inProcessOutbox?.stop();
     await Promise.allSettled([deps.database.close(), deps.redis.close()]);
   });
 

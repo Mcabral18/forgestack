@@ -1,10 +1,10 @@
 # ForgeStack — Learning & Implementation Roadmap
 
-|                   |                                                                                                                           |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| **Status**        | Phase 0 (architecture & documentation) ✅ complete as of 2026-12-09. **Phases 1–8 are 📋 Proposed. Nothing implemented.** |
-| **Last reviewed** | 2026-12-09                                                                                                                |
-| **Parent**        | [STACK.md](../STACK.md)                                                                                                   |
+|                   |                                                                                                                     |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------- |
+| **Status**        | Phase 0 ✅. Phase 1 🟡 (code complete, local Docker check pending). Phase 2 🟡 in progress. Phases 3–8 📋 Proposed. |
+| **Last reviewed** | 2026-12-10                                                                                                          |
+| **Parent**        | [STACK.md](../STACK.md)                                                                                             |
 
 ## How to use this roadmap
 
@@ -87,11 +87,20 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 
 ---
 
-## Phase 2 — Authentication
+## Phase 2 — Authentication 🟡
+
+> **Status:** in progress. Work is split into four PRs, reviewed one at a time:
+>
+> | PR  | Scope                                                                                                                                           | Status       |
+> | --- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+> | 2a  | Foundations: tables + migration, Argon2id hasher + policy + benchmark, Nodemailer + Mailpit, outbox writer/worker, audit writer, ADRs 0001–0002 | 🟡 In review |
+> | 2b  | Auth API: register, verify, login/logout, session + CSRF token, reset, change password, sessions list/revoke, `authenticate` hook, cleanup job  | 📋           |
+> | 2c  | Frontend: auth pages, `requireSession` loader, api-client CSRF header, Testing Library                                                          | 📋           |
+> | 2d  | Staging: Brevo SMTP, in-process worker on Render                                                                                                | 📋           |
 
 **Goal:** secure registration, verification, login, logout, password recovery and session management.
 
-**Depends on:** Phase 1, Nodemailer + Mailpit approval.
+**Depends on:** Phase 1, Nodemailer + Mailpit approval (✅ approved 2026-12-10, with Brevo for staging email and Testing Library for UI tests).
 
 **Deliverables**
 

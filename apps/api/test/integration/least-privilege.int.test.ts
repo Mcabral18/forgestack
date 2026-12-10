@@ -36,6 +36,39 @@ describe('PostgreSQL application role', () => {
     ).rejects.toMatchObject({ code: '42501' });
   });
 
+  it('can append to and read audit_logs, but never change or delete entries', async () => {
+    const { rows } = await pool.query<{ id: string }>(
+      "INSERT INTO app.audit_logs (action, metadata) VALUES ('auth.logout', '{}') RETURNING id",
+    );
+    const id = rows[0]?.id;
+    const { rowCount } = await pool.query('SELECT 1 FROM app.audit_logs WHERE id = $1', [id]);
+    expect(rowCount).toBe(1);
+    await expect(
+      pool.query("UPDATE app.audit_logs SET action = 'tampered' WHERE id = $1", [id]),
+    ).rejects.toMatchObject({ code: '42501' });
+    await expect(
+      pool.query('DELETE FROM app.audit_logs WHERE id = $1', [id]),
+    ).rejects.toMatchObject({ code: '42501' });
+    await expect(pool.query('TRUNCATE app.audit_logs')).rejects.toMatchObject({ code: '42501' });
+  });
+
+  it('stores only 32-byte hashes in token columns (CHECK constraints)', async () => {
+    const { rows } = await pool.query<{ id: string }>(
+      "INSERT INTO app.users (email, password_hash, display_name) VALUES ('lp-check@example.com', 'x', 'LP') ON CONFLICT (email) DO UPDATE SET display_name = 'LP' RETURNING id",
+    );
+    const userId = rows[0]?.id;
+    try {
+      await expect(
+        pool.query(
+          "INSERT INTO app.password_reset_tokens (user_id, token_hash, expires_at) VALUES ($1, convert_to('raw-token', 'UTF8'), now())",
+          [userId],
+        ),
+      ).rejects.toMatchObject({ code: '23514' }); // check_violation
+    } finally {
+      await pool.query('DELETE FROM app.users WHERE id = $1', [userId]);
+    }
+  });
+
   it('has a statement timeout configured', async () => {
     const { rows } = await pool.query<{ timeout: string }>(
       "SELECT current_setting('statement_timeout') AS timeout",
