@@ -82,6 +82,13 @@ Do the steps in order. Values marked 🔒 are secrets: paste them only into the 
 3. Note the service URL. If it is not `https://forgestack-api.onrender.com`, update the `destination` in [`apps/web/vercel.json`](../apps/web/vercel.json).
 4. **Settings → Deploy Hook**: copy 🔒 `RENDER_DEPLOY_HOOK_URL`.
 
+### 3b. Resend (staging email, Phase 2e)
+
+1. Create a Resend account with the address that should receive staging email (the super admin address). Without a verified domain, Resend delivers only to that address, from `onboarding@resend.dev`.
+2. **API Keys → Create**, permission **Sending access** only.
+3. In Render → `forgestack-api` → **Environment**, set 🔒 `SMTP_PASSWORD` to the key **before** deploying a `render.yaml` with `SMTP_USER`: the API refuses to start with only one of the two. The other SMTP values and `OUTBOX_WORKER_IN_PROCESS=true` come from [`render.yaml`](../render.yaml); if the service does not sync the Blueprint, add them in the dashboard with the same values.
+4. Rotate the key by creating a new one, updating Render, then deleting the old one in Resend.
+
 ### 4. GitHub (deploy secrets)
 
 > ✅ **Done 2026-12-10:** `MIGRATOR_DATABASE_URL` and `RENDER_DEPLOY_HOOK_URL` set in environment `staging`.
@@ -124,6 +131,7 @@ gh secret set RENDER_DEPLOY_HOOK_URL --env staging
 
 - **Neon cold start:** after 5 min idle the Neon compute suspends. The first `/health/ready` checks then report `database: down` because waking takes longer than the 500 ms readiness timeout. They turn `up` within seconds. Readiness is not used by Render (it probes `/health/live`), so this does not cause restarts. Afterwards readiness answered in about 120 ms end to end.
 - **Render cold start:** the first request after 15 min idle can take about 1 min.
+- **Migrations run before the new API is live.** The deploy hook only starts a Render build, which takes a few minutes, while the migration is already applied. So a migration must never write data the running (old) API cannot read. Seen on 2026-12-10: after the `super_admin` CHECK change, a super admin account created right away got `500` on login for about a minute, because the old API could not serialize the new role. Wait for the new version (or keep new values out of the data) before using them.
 
 ## Rollback
 

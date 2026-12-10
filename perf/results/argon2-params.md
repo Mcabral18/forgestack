@@ -26,9 +26,24 @@ Intel Core i5-14600KF, 20 logical CPUs, 16 GiB RAM, Node 24.22.3, argon2 0.45.2,
 | 65536 (64 MiB) | 2   | 1   | 92             | 94             | 117         | 125         | 256 MiB   |
 | 65536 (64 MiB) | 3   | 1   | 126            | 132            | 152         | 161         | 256 MiB   |
 
-## Not yet measured: staging hardware
+## Results: staging (Render free, 0.1 CPU, 512 MiB)
 
-Render free instances cannot run the script directly. Once login exists (Phase 2b), measure the real cost there from the request logs of `POST /api/v1/auth/login` (response time minus the database round trips), and add the numbers here. If p95 exceeds ~250 ms, lower `PASSWORD_HASH_CONCURRENCY` before lowering `m` or `t`, and never go below the baseline (production config refuses it).
+Measured 2026-12-10 16:59 UTC from the developer machine (Portugal) against `https://forgestack-api.onrender.com`, instance awake, baseline parameters, `PASSWORD_HASH_CONCURRENCY = 4`. Script: [`apps/api/scripts/staging-hash-timing.ts`](../../apps/api/scripts/staging-hash-timing.ts) (`pnpm --filter @forgestack/api bench:hash-remote <api origin> 30`), 30 samples per row after a warm-up.
+
+The script compares two login requests. A body that fails validation (400) does no database or hashing work. An unknown email (401) runs `verifyDummy`, the same Argon2 work as a real login, plus one user lookup and one audit insert. The difference estimates the hash cost on the server.
+
+| Request                            | p50 (ms) | p95 (ms) |
+| ---------------------------------- | -------- | -------- |
+| baseline (400, no hash)            | 65       | 74       |
+| unknown email (401, Argon2 verify) | 198      | 289      |
+| unknown email ×4 at once           | 792      | 1200     |
+
+**Reading:**
+
+- One verify costs about **130 ms at p50 and up to about 215 ms at p95** on the server (difference of the rows above, including two small queries). That is inside the ~250 ms target, so the baseline stays.
+- Four logins at once take about 4× as long each: with 0.1 CPU the hashes share one slow core, so concurrency adds no throughput, only waiting. Memory is not the limit (4 × 19 MiB = 76 MiB of 512 MiB).
+- Bursts are therefore bounded by the per-IP and per-account login rate limits of Phase 3, not by lowering `m` or `t` (production config refuses anything below the baseline). If staging ever needs faster single logins under bursts, lower `PASSWORD_HASH_CONCURRENCY` and measure again.
+- One run, one network path: treat the numbers as an order of magnitude, not a benchmark (see PERFORMANCE.md on not benchmarking free tiers).
 
 ## Exercise (optional)
 

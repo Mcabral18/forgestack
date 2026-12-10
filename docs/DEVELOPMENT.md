@@ -43,7 +43,8 @@
 | Auth foundations (Phase 2a): auth tables, Argon2id hasher, outbox worker + email, audit log                     | ✅                                 |
 | Auth API part 1 (Phase 2b): register, verify email, login, logout, session + CSRF token                         | ✅                                 |
 | Auth API part 2 (Phase 2c): password reset, password change, step-up, sessions list/revoke, daily cleanup       | ✅                                 |
-| Auth pages (Phase 2d): login, register, verify email, forgot/reset password, account + sessions, route guard    | 🟡 in review                       |
+| Auth pages (Phase 2d): login, register, verify email, forgot/reset password, account + sessions, route guard    | ✅                                 |
+| Staging email (Phase 2e): Resend SMTP, outbox worker inside the API on Render                                   | 🟡 in review                       |
 | Password reset/change, session management, auth pages, authorization, business features, caching, OpenTelemetry | 📋 Not yet ([ROADMAP](ROADMAP.md)) |
 
 Live staging: web <https://forgestack-gilt.vercel.app> · API <https://forgestack-api.onrender.com>.
@@ -164,13 +165,13 @@ So **no build step is needed** while developing or testing. `tsconfig.build.json
 | PostgreSQL     | Docker `postgres:18.7-alpine`           | same compose file                        | **Neon** PG 18, project `green-pond-34384177` (London)                                         |
 | Redis          | Docker `redis:8.6.10-alpine` with ACL   | same compose file                        | **Upstash** `forgestack-staging` (Frankfurt, TLS)                                              |
 | `/api` routing | Vite proxy → `:3000`                    | —                                        | Vercel rewrite → Render                                                                        |
-| Email (SMTP)   | Docker **Mailpit** (UI `:8025`)         | Mailpit (same compose file)              | **Resend** free SMTP (Phase 2e, not configured yet)                                            |
+| Email (SMTP)   | Docker **Mailpit** (UI `:8025`)         | Mailpit (same compose file)              | **Resend** free SMTP (Phase 2e)                                                                |
 | Outbox worker  | own process (`pnpm dev` starts it)      | driven by tests (`runOnce()`)            | inside the API process ([ADR 0001](adr/0001-in-process-outbox-worker-in-staging.md), Phase 2e) |
 | Config source  | root `.env`                             | workflow `env:` (throwaway values)       | Render env vars + GitHub `staging` secrets                                                     |
 
 The browser always talks to **one origin** and calls `/api/v1/...` relatively. That is why the web app needs **no environment variables** anywhere.
 
-> **Resend (staging email, Phase 2e).** Nodemailer talks to it over plain SMTP, so no SDK is needed: `SMTP_HOST=smtp.resend.com`, `SMTP_PORT=587` (STARTTLS), `SMTP_USER=resend`, `SMTP_PASSWORD` = an API key with **sending access only**. The free plan allows 3,000 emails per month and 100 per day. Without a verified domain, Resend sends only from `onboarding@resend.dev` and only to the account owner's own address: enough for a first test. To email other people, verify a domain (SPF and DKIM DNS records) and set `EMAIL_FROM` to an address on it.
+> **Resend (staging email, Phase 2e).** Nodemailer talks to it over plain SMTP, so no SDK is needed: `SMTP_HOST=smtp.resend.com`, `SMTP_PORT=587` (STARTTLS), `SMTP_USER=resend`, `SMTP_PASSWORD` = an API key with **sending access only**. The free plan allows 3,000 emails per month and 100 per day. Without a verified domain, Resend sends only from `onboarding@resend.dev` and only to the account owner's own address: enough for a first test. The staging Resend account belongs to the super admin address, so that account receives its emails; other test accounts register fine but get no email. To email other people, verify a domain (SPF and DKIM DNS records) and set `EMAIL_FROM` to an address on it.
 
 > **Vercel preview deployments** (one per PR) use the same `vercel.json`, so their `/api` also points at the **staging** API and database. Do not test destructive operations on previews.
 
@@ -193,12 +194,12 @@ Validated at startup by `apps/api/src/config/env.ts`. A missing or invalid varia
 | `TRUST_PROXY`                                                   | no                      | unset (= false)                      | unset                                    | unset (needed from Phase 3 for rate limiting)           | no     |
 | `ENABLE_API_DOCS`                                               | no                      | `true` unless production             | unset                                    | `false` (render.yaml)                                   | no     |
 | `MIGRATOR_DATABASE_URL`                                         | for migrations only     | —                                    | migrator role on local Docker            | GitHub secret, environment `staging`                    | 🔒     |
-| `SMTP_HOST`                                                     | for email               | unset (email off)                    | `127.0.0.1` (Mailpit)                    | `smtp.resend.com` (Phase 2e)                            | no     |
+| `SMTP_HOST`                                                     | for email               | unset (email off)                    | `127.0.0.1` (Mailpit)                    | `smtp.resend.com` (render.yaml)                         | no     |
 | `SMTP_PORT`                                                     | no                      | `587`                                | `1025`                                   | `587`                                                   | no     |
 | `SMTP_SECURE`                                                   | no                      | `false` (STARTTLS)                   | `false`                                  | `false`                                                 | no     |
-| `SMTP_USER` / `SMTP_PASSWORD`                                   | both or neither         | unset                                | unset                                    | `resend` / Resend API key (Render dashboard)            | 🔒     |
-| `EMAIL_FROM`                                                    | when `SMTP_HOST` is set | —                                    | `ForgeStack <no-reply@forgestack.local>` | an address on a domain verified in Resend               | no     |
-| `OUTBOX_WORKER_IN_PROCESS`                                      | no                      | `false`                              | `false`                                  | `true` (Phase 2e, ADR 0001)                             | no     |
+| `SMTP_USER` / `SMTP_PASSWORD`                                   | both or neither         | unset                                | unset                                    | `resend` (render.yaml) / Resend key (Render dashboard)  | 🔒     |
+| `EMAIL_FROM`                                                    | when `SMTP_HOST` is set | —                                    | `ForgeStack <no-reply@forgestack.local>` | `ForgeStack <onboarding@resend.dev>` (no domain yet)    | no     |
+| `OUTBOX_WORKER_IN_PROCESS`                                      | no                      | `false`                              | `false`                                  | `true` (render.yaml, ADR 0001)                          | no     |
 | `ARGON2_MEMORY_KIB` / `ARGON2_TIME_COST` / `ARGON2_PARALLELISM` | no                      | `19456` / `2` / `1` (OWASP baseline) | defaults                                 | defaults                                                | no     |
 | `PASSWORD_HASH_CONCURRENCY`                                     | no                      | `4`                                  | default                                  | default                                                 | no     |
 
@@ -289,7 +290,7 @@ Emails are never sent during an HTTP request. A request writes an **outbox job**
 
 - **Hashing:** `modules/auth/password.ts`. Argon2id with parameters from config (OWASP baseline `m=19 MiB, t=2, p=1`; benchmark in [perf/results/argon2-params.md](../perf/results/argon2-params.md)). Input is NFKC-normalized. At most `PASSWORD_HASH_CONCURRENCY` hashes run at once, with a bounded queue; beyond it the API answers 503 instead of exhausting memory. `verifyDummy()` spends the same work for unknown accounts, and `needsRehash()` upgrades old hashes on login.
 - **Policy:** 12–128 characters (Unicode code points) and not in a bundled list of 10 000 common long passwords (`common-passwords.ts`, generated from SecLists by `scripts/generate-common-passwords.ts`). No composition rules.
-- **Benchmark:** `pnpm --filter @forgestack/api bench:argon2`.
+- **Benchmark:** `pnpm --filter @forgestack/api bench:argon2` (this machine). On a deployed API: `pnpm --filter @forgestack/api bench:hash-remote <api origin>` (staging only: it writes `auth.login.failure` audit rows).
 - **Audit:** `recordAuditEvent(tx, { action, actorId, … })` from `modules/audit`. Actions are a closed list; metadata keys that look like secrets (`password`, `token`, `hash`, `csrf`, …) are refused. The table is append-only for the app role.
 
 ## Authentication (Phase 2b–2c)

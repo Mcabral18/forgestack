@@ -13,6 +13,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --conditions=@forgestack/source --env-file-if-exists=../../.env src/infrastructure/database/migrate.ts",
     "bench:argon2": "tsx scripts/argon2-bench.ts",
+    "bench:hash-remote": "tsx scripts/staging-hash-timing.ts",
     "admin:super-admin": "tsx --conditions=@forgestack/source --env-file-if-exists=../../.env scripts/create-super-admin.ts"
   },
   "dependencies": {

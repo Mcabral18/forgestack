@@ -25,10 +25,28 @@ services:
         value: 'false'
       - key: DB_POOL_MAX
         value: '5'
+      # Phase 2e: email through Resend SMTP (STARTTLS), worker inside the API (ADR 0001).
+      - key: SMTP_HOST
+        value: smtp.resend.com
+      - key: SMTP_PORT
+        value: '587'
+      - key: SMTP_SECURE
+        value: 'false'
+      - key: SMTP_USER
+        value: resend
+      # Without a verified domain Resend only accepts this sender (and only delivers to the
+      # Resend account owner's address).
+      - key: EMAIL_FROM
+        value: ForgeStack <onboarding@resend.dev>
+      - key: OUTBOX_WORKER_IN_PROCESS
+        value: 'true'
       # Set in the Render dashboard (never committed):
       - key: APP_ORIGIN
         sync: false
       - key: DATABASE_URL
         sync: false
       - key: REDIS_URL
+        sync: false
+      # Resend API key with "Sending access" only.
+      - key: SMTP_PASSWORD
         sync: false
