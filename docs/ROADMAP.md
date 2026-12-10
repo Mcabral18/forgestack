@@ -40,7 +40,7 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 
 - [x] pnpm workspaces: approved 2026-12-09
 - [ ] Nodemailer + Mailpit (needed by Phase 2)
-- [ ] Testing Library + jsdom (frontend tests)
+- [x] Testing Library + jsdom (frontend tests)
 - [ ] Caddy vs nginx (needed by Phase 7)
 - [ ] CI scanners (OSV-Scanner, gitleaks, Trivy, Dependabot)
 - [ ] `grafana/otel-lgtm` for local observability
@@ -95,8 +95,8 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 > | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
 > | 2a  | Foundations: tables + migration, Argon2id hasher + policy + benchmark, Nodemailer + Mailpit, outbox writer/worker, audit writer, ADRs 0001–0002                      | ✅ Merged (PR #5) |
 > | 2b  | Auth API, part 1: register, verify email (+ resend), login, logout, `GET /auth/session` + CSRF token, `authenticate` hook, Redis session cache, idle/absolute expiry | ✅ Merged (PR #6) |
-> | 2c  | Auth API, part 2: password reset, password change (step-up), sessions list/revoke, cleanup of expired sessions and tokens                                            | 🟡 In review      |
-> | 2d  | Frontend: auth pages, `requireSession` loader, api-client CSRF header, Testing Library                                                                               | 📋                |
+> | 2c  | Auth API, part 2: password reset, password change (step-up), sessions list/revoke, cleanup of expired sessions and tokens                                            | ✅ Merged (PR #7) |
+> | 2d  | Frontend: auth pages, `requireSession` loader, api-client CSRF header, Testing Library                                                                               | 🟡 In review      |
 > | 2e  | Staging: Resend SMTP, in-process worker on Render                                                                                                                    | 📋                |
 
 **Goal:** secure registration, verification, login, logout, password recovery and session management.

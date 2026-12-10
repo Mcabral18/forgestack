@@ -42,7 +42,8 @@
 | CI (GitHub Actions), API Docker image, staging auto-deploy                                                      | ✅                                 |
 | Auth foundations (Phase 2a): auth tables, Argon2id hasher, outbox worker + email, audit log                     | ✅                                 |
 | Auth API part 1 (Phase 2b): register, verify email, login, logout, session + CSRF token                         | ✅                                 |
-| Auth API part 2 (Phase 2c): password reset, password change, step-up, sessions list/revoke, daily cleanup       | 🟡 in review                       |
+| Auth API part 2 (Phase 2c): password reset, password change, step-up, sessions list/revoke, daily cleanup       | ✅                                 |
+| Auth pages (Phase 2d): login, register, verify email, forgot/reset password, account + sessions, route guard    | 🟡 in review                       |
 | Password reset/change, session management, auth pages, authorization, business features, caching, OpenTelemetry | 📋 Not yet ([ROADMAP](ROADMAP.md)) |
 
 Live staging: web <https://forgestack-gilt.vercel.app> · API <https://forgestack-api.onrender.com>.
@@ -342,7 +343,12 @@ Endpoints under `/api/v1/me` (session required, always scoped to the caller):
 
 - **Routing:** React Router 8 data mode (`routes/router.tsx`). Feature routes use `lazy` (code-splitting) and loaders that start queries early.
 - **Server state:** TanStack Query only. Keys come from `lib/query-keys.ts`. Client errors (4xx) are not retried.
-- **API client** (`lib/api-client.ts`): `fetch` with `credentials: 'same-origin'`, JSON bodies, parses the success response with a Zod schema, and turns error envelopes into `ApiError { status, code, requestId }`.
+- **API client** (`lib/api-client.ts`): `fetch` with `credentials: 'same-origin'`, JSON bodies, parses the success response with a Zod schema, and turns error envelopes into `ApiError { status, code, requestId, details }`. It adds `X-CSRF-Token` to every non-GET request from a **module variable** (never web storage), and retries once after `403 CSRF_INVALID` by refreshing the token from `GET /auth/session`.
+- **Auth state** (`features/auth/`): the `['auth','session']` query is the only source of truth (`null` = signed out); it also stores the CSRF token. Login and password change put the new user into that query; logout and a password reset call `queryClient.clear()`.
+- **Route guards** (`features/auth/loaders.ts`): `requireSession` redirects to `/login?next=<path>`; `redirectIfSignedIn` keeps signed-in users off login/register. `next` passes through `safeNextPath` (`lib/safe-next.ts`), which accepts only same-origin relative paths. Guards are UX only: the API enforces everything.
+- **Email links:** `/verify-email` and `/reset-password` read `#token=…` once, remove it from the URL and history (`useFragmentToken`), and send `Referrer-Policy: no-referrer` (a `<meta>` tag, plus a `vercel.json` header in staging).
+- **Forms:** controlled inputs + the shared Zod schemas on submit; server `VALIDATION_FAILED` details (for example `too_common`) are mapped back to the field. No form library.
+- **Step-up:** when the API answers `403 REAUTH_REQUIRED`, the sessions list shows a password prompt (`StepUpForm`), calls `POST /auth/reauthenticate`, then retries the action.
 - **Styling:** Tailwind CSS 4 (`@import 'tailwindcss'` in `index.css`), no inline `<style>`, which keeps the CSP strict.
 - **Security headers and CSP** are set by Vercel from `vercel.json`. The CSP allows only `'self'` for scripts, styles and connections.
 
@@ -358,7 +364,7 @@ Endpoints under `/api/v1/me` (session required, always scoped to the caller):
 
 - **Unit tests** use `buildApp` with fake dependencies and `app.inject()`. `server-process.test.ts` spawns the real server: its SIGTERM test is **skipped on Windows** (no POSIX signals) and runs on Linux CI.
 - **Integration tests** load the root `.env` (`test/integration/setup.ts`) and run files sequentially. They assert real least privilege: the app role cannot run DDL, and Redis returns `NOPERM` for dangerous commands.
-- **Web tests** run in the Node environment (no DOM library approved yet). They currently cover the API client.
+- **Web tests** run in **jsdom** with Testing Library (`@testing-library/react`, approved 2026-12-10). `src/test/render.tsx` renders routes in a memory router with a fresh query client and stubs `fetch` per "METHOD /path". Interactions use `fireEvent` (no `user-event`). They cover the API client (CSRF header and retry), `safeNextPath`, the route guard and the auth pages.
 
 ---
 

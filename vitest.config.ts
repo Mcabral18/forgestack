@@ -46,7 +46,9 @@ export default defineConfig({
           name: 'web',
           root: './apps/web',
           include: ['src/**/*.test.{ts,tsx}'],
-          environment: 'node',
+          // Approved 2026-12-10: Testing Library + jsdom for component tests.
+          environment: 'jsdom',
+          setupFiles: ['./src/test/setup.ts'],
         },
       },
     ],
