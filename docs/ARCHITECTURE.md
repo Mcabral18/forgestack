@@ -218,13 +218,14 @@ sequenceDiagram
   A->>D: SELECT id FROM users WHERE email = $1
   alt new email
     A->>A: argon2id hash
-    A->>D: BEGIN; INSERT user(email_verified_at NULL); INSERT verification token (sha256);<br/>INSERT outbox(send_verification_email); COMMIT
+    A->>D: BEGIN; INSERT user(email_verified_at NULL);<br/>INSERT outbox(send_verification_email {userId}); COMMIT
   else email already registered
     A->>A: argon2id hash of dummy (equalize timing)
     A->>D: INSERT outbox(send_"account exists" notice email)
   end
   A-->>U: 202 "If the address can be used, we sent an email" (identical response)
-  O->>O: send email with link /verify-email?token=…
+  O->>D: INSERT verification token (sha256), superseding older unused ones
+  O->>O: send email with link /verify-email?token=… (token only in memory, ADR 0002)
   U->>A: POST /auth/verify-email {token}
   A->>D: UPDATE tokens SET used_at=now() WHERE token_hash=sha256($t) AND used_at IS NULL AND expires_at>now() RETURNING user_id
   A->>D: UPDATE users SET email_verified_at=now()
@@ -259,7 +260,7 @@ Unverified email on login: return the same generic 401, or a distinct `EMAIL_NOT
 
 ### Password reset
 
-1. `POST /auth/password-reset/request {email}` always returns `202` with the same body. If the user exists, invalidate previous unused tokens, create a new token (32 random bytes, store `sha256`, expiry **30 min**) and enqueue the email.
+1. `POST /auth/password-reset/request {email}` always returns `202` with the same body. If the user exists, enqueue a reset-email job (`{ userId }`). The worker invalidates previous unused tokens, creates a new token (32 random bytes, stores `sha256`, expiry **30 min**) and sends the email. The plaintext token is never stored, not even in the outbox ([ADR 0002](adr/0002-email-tokens-created-by-the-worker.md)).
 2. `POST /auth/password-reset/confirm {token, newPassword}`: in one transaction, consume the token (`used_at`), set the new hash, **delete all sessions of the user**, and write an audit entry. Enqueue a "your password was changed" notification email.
 3. The user must log in again (no auto-login after reset, which keeps the flow simple and avoids session fixation edge cases).
 
@@ -445,6 +446,14 @@ Worker loop (every 1 s, or LISTEN/NOTIFY wake-up):
 ```
 
 Handlers must be **idempotent** because delivery is at-least-once. Done rows are pruned after 7 days.
+
+**Implementation (Phase 2a):** [`infrastructure/outbox/`](../apps/api/src/infrastructure/outbox/) (writer + worker), job types mapped to handlers in [`outbox-handlers.ts`](../apps/api/src/outbox-handlers.ts). Rules:
+
+- Payloads never contain secrets (tokens, passwords). Emails with a token link are produced by a handler that creates the token itself ([ADR 0002](adr/0002-email-tokens-created-by-the-worker.md)).
+- A handler throws `PermanentJobError` when retrying cannot help (invalid payload): the job goes `dead` immediately. Unknown job types also go `dead`.
+- Each handler has a 30 s budget inside a 60 s lease. Attempts back off exponentially from 5 s (±20 % jitter, capped at 1 h); after 8 attempts the job is `dead`.
+- On shutdown the worker aborts the handler in progress and returns unstarted jobs to the queue without counting an attempt.
+- In staging the worker runs inside the API process ([ADR 0001](adr/0001-in-process-outbox-worker-in-staging.md)).
 
 ---
 

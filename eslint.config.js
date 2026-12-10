@@ -5,6 +5,23 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
+/** A module may reach another module only through that module's public API (index.ts). */
+const moduleBoundaryPattern = {
+  group: [
+    '../*/repository',
+    '../*/repository.js',
+    '../*/routes',
+    '../*/routes.js',
+    '../*/service',
+    '../*/service.js',
+    '../*/policies',
+    '../*/policies.js',
+    '../*/schemas',
+    '../*/schemas.js',
+  ],
+  message: 'Import another module only through its public API (its index.ts).',
+};
+
 export default defineConfig(
   globalIgnores(['**/dist/**', '**/coverage/**', '**/node_modules/**', '**/migrations/**']),
 
@@ -46,32 +63,38 @@ export default defineConfig(
     languageOptions: { globals: globals.node },
   },
   {
-    // Module boundaries (STACK.md §6.1): other modules are reachable only through index.ts.
+    // Module boundaries (STACK.md §6.1): other modules are reachable only through index.ts,
+    // and table definitions are used only by repositories.
     files: ['apps/api/src/modules/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
         {
           patterns: [
+            moduleBoundaryPattern,
+            {
+              group: ['**/infrastructure/database/schema/**'],
+              message: 'Only repository.ts files may import table definitions.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['apps/api/src/modules/**/repository.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            moduleBoundaryPattern,
             {
               group: [
-                '../*/repository',
-                '../*/repository.js',
-                '../*/routes',
-                '../*/routes.js',
-                '../*/service',
-                '../*/service.js',
-                '../*/policies',
-                '../*/policies.js',
-                '../*/schemas',
-                '../*/schemas.js',
+                '**/infrastructure/database/schema/*',
+                '!**/infrastructure/database/schema/index.js',
               ],
-              message: 'Import another module only through its public API (its index.ts).',
-            },
-            {
-              group: ['**/infrastructure/database/schema/*'],
-              message:
-                'Import tables from infrastructure/database/schema/index.js, inside repositories only.',
+              message: 'Import tables from infrastructure/database/schema/index.js.',
             },
           ],
         },

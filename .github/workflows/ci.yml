@@ -29,6 +29,10 @@ jobs:
       DATABASE_URL: postgres://forgestack_app:ci-app@127.0.0.1:5432/forgestack
       MIGRATOR_DATABASE_URL: postgres://forgestack_migrator:ci-migrator@127.0.0.1:5432/forgestack
       REDIS_URL: redis://forgestack:ci-redis@127.0.0.1:6379/0
+      SMTP_HOST: 127.0.0.1
+      SMTP_PORT: '1025'
+      EMAIL_FROM: ForgeStack CI <no-reply@forgestack.local>
+      MAILPIT_API_URL: http://127.0.0.1:8025
     steps:
       # Actions are pinned to commit SHAs (tags are mutable).
       - name: Checkout
@@ -36,8 +40,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Start PostgreSQL and Redis
-        run: docker compose up -d --wait postgres redis
+      - name: Start PostgreSQL, Redis and Mailpit
+        run: docker compose up -d --wait postgres redis mailpit
 
       - name: Set up pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -88,6 +92,8 @@ jobs:
           curl -fsS http://127.0.0.1:3001/api/v1/meta
           # Runs as non-root and cannot modify its own code.
           test "$(docker exec api id -u)" != "0"
+          # The argon2 native module loads in the runtime image (same libc as the build, STACK.md C8).
+          docker exec api node -e "import('argon2').then((a) => a.hash('ci-smoke', { type: a.argon2id }))"
           if docker exec api sh -c "touch /app/apps/api/dist/tamper" 2>/dev/null; then
             echo "Application files are writable by the runtime user" >&2
             exit 1

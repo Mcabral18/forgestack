@@ -14,6 +14,10 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     redisUrl: 'redis://user:pass@127.0.0.1:1/0',
     trustProxy: false,
     enableApiDocs: false,
+    email: null,
+    outboxWorkerInProcess: false,
+    // Deliberately weak parameters: fast tests. Never use outside tests.
+    argon2: { memoryCost: 1024, timeCost: 1, parallelism: 1, maxConcurrency: 2 },
     ...overrides,
   };
 }

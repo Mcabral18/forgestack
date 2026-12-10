@@ -4,18 +4,19 @@ A learning project that shows how to build a **fast, secure, scalable and profes
 
 The application is a modular **project and task management platform**. It covers auth, RBAC, projects, tasks, notifications, a dashboard and audit logs, and it is built as a **modular monolith**.
 
-> **Status (2026-12-09):** [Phase 1 — Foundation](docs/ROADMAP.md#phase-1--foundation) is in progress: a running skeleton (API + web + PostgreSQL + Redis). There are no business features yet.
+> **Status (2026-12-10):** [Phase 1 — Foundation](docs/ROADMAP.md#phase-1--foundation) is implemented (a running skeleton: API + web + PostgreSQL + Redis, no business features yet). **Staging:** web <https://forgestack-gilt.vercel.app> · API <https://forgestack-api.onrender.com>.
 
 ## Documentation
 
-| Document                                     | Purpose                                                                               |
-| -------------------------------------------- | ------------------------------------------------------------------------------------- |
-| [STACK.md](STACK.md)                         | **Single source of truth:** stack, versions, architecture, standards, rules           |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Diagrams, components, request lifecycle, auth flows, data model                       |
-| [docs/SECURITY.md](docs/SECURITY.md)         | Threat model, controls, session handling, security tests, incident response           |
-| [docs/PERFORMANCE.md](docs/PERFORMANCE.md)   | Performance design, DB/cache strategy, benchmark methodology, provisional targets     |
-| [docs/ROADMAP.md](docs/ROADMAP.md)           | Phased plan with dependencies, acceptance criteria and exercises                      |
-| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)     | Free-tier staging: Vercel + Render + Neon + Upstash, one-time setup, auto-deploy flow |
+| Document                                     | Purpose                                                                                                                                                |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [STACK.md](STACK.md)                         | **Single source of truth:** stack, versions, architecture, standards, rules                                                                            |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Diagrams, components, request lifecycle, auth flows, data model                                                                                        |
+| [docs/SECURITY.md](docs/SECURITY.md)         | Threat model, controls, session handling, security tests, incident response                                                                            |
+| [docs/PERFORMANCE.md](docs/PERFORMANCE.md)   | Performance design, DB/cache strategy, benchmark methodology, provisional targets                                                                      |
+| [docs/ROADMAP.md](docs/ROADMAP.md)           | Phased plan with dependencies, acceptance criteria and exercises                                                                                       |
+| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)   | **Start here as a developer:** how the repo is configured today (tooling, env vars, environments, DB roles, migrations, tests, CI/CD, troubleshooting) |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)     | Free-tier staging: Vercel + Render + Neon + Upstash, one-time setup, auto-deploy flow                                                                  |
 
 ## Stack at a glance
 
