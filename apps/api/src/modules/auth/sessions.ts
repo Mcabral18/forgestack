@@ -1,3 +1,4 @@
+import type { UserRole } from '@forgestack/shared';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Redis } from 'ioredis';
 import { createHmac } from 'node:crypto';
@@ -43,7 +44,7 @@ export function deriveCsrfToken(sessionToken: string): string {
 export type ActiveSession = {
   id: string;
   userId: string;
-  role: 'user' | 'admin';
+  role: UserRole;
   csrfHash: Buffer;
   reauthenticatedAt: Date;
 };
@@ -79,7 +80,7 @@ export type SessionService = {
 type CachedSession = {
   id: string;
   userId: string;
-  role: 'user' | 'admin';
+  role: UserRole;
   csrfHash: string;
   lastSeenAt: string;
   idleExpiresAt: string;

@@ -5,12 +5,13 @@ import {
   passwordResetTokens,
   sessions,
   users,
+  type UserRole,
 } from '../../infrastructure/database/schema/index.js';
 
 export type SessionRow = {
   id: string;
   userId: string;
-  role: 'user' | 'admin';
+  role: UserRole;
   userStatus: 'active' | 'locked' | 'disabled';
   csrfHash: Buffer;
   lastSeenAt: Date;

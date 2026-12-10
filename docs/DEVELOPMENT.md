@@ -410,6 +410,14 @@ pnpm dev                          # web :5173, API :3000 (/api/docs), outbox wor
 pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm test:integration
 ```
 
+**Create or promote the super admin** (operator command, not an HTTP endpoint):
+
+```bash
+pnpm --filter @forgestack/api admin:super-admin --email you@example.com --name "Your Name" --out ~/forgestack-super-admin.txt
+```
+
+It uses `DATABASE_URL` (the app role), so it works locally and, with the staging URL from `.env.staging`, against Neon. A new account gets the `super_admin` role, a verified email and a random 32-character password, written only to the `--out` file (never printed, never overwritten; keep it outside the repository). Sign in, change the password on `/account` and delete the file. An existing account is promoted and keeps its password. Each change is audited as `admin.user.bootstrap`. The role is read on the next session-cache miss (≤ 60 s).
+
 **Branches and commits:** short-lived branches `feat/…`, `fix/…`, `docs/…`, `ci/…`. Conventional Commits. Every change goes through a PR with green CI. Update the docs and status markers in the same PR (CLAUDE.md, STACK.md §17).
 
 **Adding a dependency:** justify it in the PR (STACK.md §18). If pnpm reports an ignored build script, approve it only if the package truly needs it (`pnpm approve-builds <pkg>`).
