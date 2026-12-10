@@ -46,7 +46,7 @@ export const errors = {
 
 /**
  * Authentication endpoints under /api/v1/auth (docs/ARCHITECTURE.md → Authentication flow).
- * Rate limits and CSRF enforcement arrive in Phase 3.
+ * CSRF: Origin/Fetch Metadata on every write (csrf plugin); the token on authenticated writes.
  */
 export const authRoutes: FastifyPluginCallbackZod<AuthRoutesOptions> = (app, options, done) => {
   const { service, account, cookieName, cookieOptions, clearCookieOptions } = options;
@@ -197,7 +197,8 @@ export const authRoutes: FastifyPluginCallbackZod<AuthRoutesOptions> = (app, opt
         try {
           await app.authenticate(request, reply);
         } catch (error) {
-          if (!(error instanceof AppError)) throw error;
+          // A wrong CSRF token must not sign out: answer 403 so the client refreshes and retries.
+          if (!(error instanceof AppError) || error.code === 'CSRF_INVALID') throw error;
         }
         if (request.session) await service.logout(request.session, requestContext(request));
       }
