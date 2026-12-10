@@ -2,10 +2,13 @@ import rateLimit, { normalizeIP, type CreateRateLimitOptions } from '@fastify/ra
 import type { FastifyInstance, FastifyRequest, preHandlerAsyncHookHandler } from 'fastify';
 import fp from 'fastify-plugin';
 import type { Redis } from 'ioredis';
+import { once } from 'node:events';
 import { AppError } from '../shared/app-error.js';
 import { sha256 } from '../shared/crypto.js';
 
 const MINUTE = 60_000;
+/** How long a fail-closed rule waits for a (re)connecting Redis before answering 503. */
+const REDIS_READY_WAIT_MS = 1_000;
 const HOUR = 60 * MINUTE;
 
 /** What a counter is keyed by. Emails are hashed, so Redis never holds an address. */
@@ -151,9 +154,17 @@ export const rateLimitPlugin = fp<RateLimitPluginOptions>(
           if (keyOf(request, rule.key) === null) continue;
           let result;
           try {
+            // Right after startup or during a reconnect the client is not ready, and with the
+            // offline queue disabled a command would fail at once: wait briefly instead.
+            if (options.redis && options.redis.status !== 'ready') {
+              await once(options.redis, 'ready', {
+                signal: AbortSignal.timeout(REDIS_READY_WAIT_MS),
+              });
+            }
             result = await check(request);
           } catch (error) {
             request.log.warn({ err: error, limit: rule.name }, 'Rate limit store unavailable');
+            if (!rule.failClosed) continue;
             throw new AppError('SERVICE_UNAVAILABLE', 503, 'Service temporarily unavailable');
           }
           if (!result.isAllowed && result.isExceeded) {

@@ -1,5 +1,6 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { Redis } from 'ioredis';
+import { EventEmitter } from 'node:events';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../../src/app.js';
 import { errorHandlerPlugin } from '../../src/plugins/error-handler.js';
@@ -20,6 +21,7 @@ afterEach(async () => {
 /** A Redis double whose rate-limit script always fails, like an unreachable server. */
 function brokenRedis(): Redis {
   return {
+    status: 'ready',
     defineCommand: () => undefined,
     rateLimit: (...args: unknown[]) => {
       const callback = args.at(-1) as (error: Error) => void;
@@ -89,6 +91,48 @@ describe('app.limit', () => {
       brokenRedis(),
     );
     expect((await post(instance, {})).statusCode).toBe(200);
+  });
+});
+
+/** A Redis double that connects after `delayMs` and then counts like the real script. */
+function connectingRedis(delayMs: number): Redis {
+  const counts = new Map<string, number>();
+  const client = Object.assign(new EventEmitter(), {
+    status: 'connecting',
+    defineCommand: () => undefined,
+    rateLimit: (key: string, windowMs: number, ...rest: unknown[]) => {
+      const callback = rest.at(-1) as (error: Error | null, result?: [number, number]) => void;
+      if (client.status !== 'ready') {
+        callback(new Error("Stream isn't writeable and enableOfflineQueue options is false"));
+        return;
+      }
+      const current = (counts.get(key) ?? 0) + 1;
+      counts.set(key, current);
+      callback(null, [current, windowMs]);
+    },
+  });
+  setTimeout(() => {
+    client.status = 'ready';
+    client.emit('ready');
+  }, delayMs);
+  return client as unknown as Redis;
+}
+
+describe('Redis not ready yet (startup, reconnect)', () => {
+  it('waits briefly for the connection instead of failing closed at once', async () => {
+    const instance = await appWith(
+      [{ name: 't-wait', key: 'ip', max: 5, windowMs: 60_000, failClosed: true }],
+      connectingRedis(50),
+    );
+    expect((await post(instance, {})).statusCode).toBe(200);
+  });
+
+  it('answers 503 when Redis stays unavailable', async () => {
+    const instance = await appWith(
+      [{ name: 't-wait', key: 'ip', max: 5, windowMs: 60_000, failClosed: true }],
+      connectingRedis(5_000),
+    );
+    expect((await post(instance, {})).statusCode).toBe(503);
   });
 });
 
