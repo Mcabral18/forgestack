@@ -159,19 +159,30 @@ describe('global limit in the app', () => {
 });
 
 describe('client IP behind proxies', () => {
-  it('with TRUST_PROXY=2 reads the visitor from X-Forwarded-For set by Vercel', async () => {
-    app = buildApp({
-      config: testConfig({ trustProxy: 2 }),
-      dependencies: fakeDependencies(),
-    });
+  // Staging chain (measured): visitor → Vercel → Cloudflare → Render load balancer → API.
+  // Vercel sends the visitor IP, Cloudflare appends Vercel's egress IP, the load balancer
+  // appends Cloudflare's IP, and the socket is the load balancer.
+  async function ipWith(hops: number, xff: string) {
+    app = buildApp({ config: testConfig({ trustProxy: hops }), dependencies: fakeDependencies() });
     app.get('/ip', (request) => ({ ip: request.ip }));
-    // Visitor → Vercel (writes the visitor IP) → Render proxy (appends Vercel's IP) → API.
     const res = await app.inject({
       url: '/ip',
       remoteAddress: '10.0.0.5',
-      headers: { 'x-forwarded-for': '198.51.100.20, 76.76.21.9' },
+      headers: { 'x-forwarded-for': xff },
     });
-    expect(res.json()).toEqual({ ip: '198.51.100.20' });
+    return res.json<{ ip: string }>().ip;
+  }
+
+  it('with TRUST_PROXY=3 reads the visitor through Vercel and Render', async () => {
+    expect(await ipWith(3, '198.51.100.20, 76.76.21.9, 172.70.1.1')).toBe('198.51.100.20');
+  });
+
+  it('with TRUST_PROXY=3 a forged entry in front of the chain is ignored', async () => {
+    expect(await ipWith(3, '1.2.3.4, 198.51.100.20, 76.76.21.9, 172.70.1.1')).toBe('198.51.100.20');
+  });
+
+  it('with too few hops the proxy, not the visitor, is counted (why staging needs 3)', async () => {
+    expect(await ipWith(2, '198.51.100.20, 76.76.21.9, 172.70.1.1')).toBe('76.76.21.9');
   });
 
   it('ignores X-Forwarded-For without TRUST_PROXY', async () => {

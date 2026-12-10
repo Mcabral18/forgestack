@@ -25,9 +25,10 @@ services:
         value: 'false'
       - key: DB_POOL_MAX
         value: '5'
-      # Visitor → Vercel → Render proxy → API: trust 2 hops to read the visitor IP (rate limits).
+      # Visitor → Vercel → Cloudflare (Render's edge) → Render load balancer → API. Each hop
+      # appends to X-Forwarded-For, so the visitor is 3 hops away (measured 2026-12-10).
       - key: TRUST_PROXY
-        value: '2'
+        value: '3'
       # Phase 2e: email through Resend SMTP (STARTTLS), worker inside the API (ADR 0001).
       - key: SMTP_HOST
         value: smtp.resend.com
