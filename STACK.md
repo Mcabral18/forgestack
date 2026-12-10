@@ -3,12 +3,12 @@
 > **Single source of truth** for ForgeStack's technology, architecture and engineering standards.
 > Every developer and AI agent **must** read this file before making changes (see [§17 Mandatory Development Rules](#17-mandatory-development-rules)).
 
-|                           |                                                                                                                                                                       |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Document status**       | Approved baseline — architecture planning                                                                                                                             |
-| **Implementation status** | **Nothing is implemented yet.** Every feature, file and control below is a _requirement or design decision_, not existing functionality.                              |
-| **Last reviewed**         | 2026-12-09                                                                                                                                                            |
-| **Companion docs**        | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/SECURITY.md](docs/SECURITY.md) · [docs/PERFORMANCE.md](docs/PERFORMANCE.md) · [docs/ROADMAP.md](docs/ROADMAP.md) |
+|                           |                                                                                                                                                                                                                                                                                                            |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Document status**       | Approved baseline — architecture planning                                                                                                                                                                                                                                                                  |
+| **Implementation status** | **Nothing is implemented yet.** Every feature, file and control below is a _requirement or design decision_, not existing functionality.                                                                                                                                                                   |
+| **Last reviewed**         | 2026-12-09                                                                                                                                                                                                                                                                                                 |
+| **Companion docs**        | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/SECURITY.md](docs/SECURITY.md) · [docs/PERFORMANCE.md](docs/PERFORMANCE.md) · [docs/ROADMAP.md](docs/ROADMAP.md) · [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) (how the repo is configured today) · [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) (staging) |
 
 ### Status legend (used in all docs)
 
@@ -255,7 +255,7 @@ Full diagrams, request lifecycle and data flows: [docs/ARCHITECTURE.md](docs/ARC
 
 ## 6. Repository and folder structure
 
-Monorepo with **pnpm workspaces** (approved; pnpm 12, pinned via `packageManager`). pnpm 12 enforces a minimum release age for new versions and blocks dependency install scripts unless allowlisted in `pnpm-workspace.yaml` (`allowBuilds`), which is a supply-chain control: keep both. Create folders **only when a phase needs them**. This tree is the target, not a scaffold to generate up front.
+Monorepo with **pnpm workspaces** (approved; pnpm 12, pinned via `packageManager`). pnpm 12 enforces a minimum release age for new versions and blocks dependency install scripts unless allowlisted in `pnpm-workspace.yaml` (`allowBuilds`), which is a supply-chain control: keep both. Create folders **only when a phase needs them**. This tree is the **target**, not a scaffold to generate up front. For the files that exist today, see [docs/DEVELOPMENT.md → Repository map](docs/DEVELOPMENT.md#repository-map).
 
 ```text
 forgestack/
@@ -270,6 +270,7 @@ forgestack/
 │   │   │   ├── lib/                 # api-client, query-keys, formatting, env
 │   │   │   └── routes/              # Route tree composition (imports feature routes)
 │   │   ├── index.html
+│   │   ├── vercel.json              # Vercel build, /api proxy, security headers (staging)
 │   │   ├── vite.config.ts
 │   │   └── package.json
 │   │
@@ -299,6 +300,8 @@ forgestack/
 │       │   ├── app.ts               # buildApp(): registers plugins + modules (no listen) → testable
 │       │   ├── server.ts            # entrypoint: telemetry → buildApp → listen → graceful shutdown
 │       │   └── worker.ts            # outbox worker entrypoint
+│       ├── test/                    # unit/ (fakes), integration/ (*.int.test.ts, real infra), helpers/
+│       ├── Dockerfile               # production image (build context = repo root)
 │       ├── drizzle.config.ts
 │       └── package.json
 │
@@ -307,10 +310,11 @@ forgestack/
 │                                    #   NO runtime deps besides zod; NO node-only or DOM-only code
 ├── perf/                            # k6 scripts, seed scripts, benchmark result records
 ├── docker/                          # Dockerfiles, postgres init (roles/grants), redis.conf, proxy config
-├── docs/                            # ARCHITECTURE, SECURITY, PERFORMANCE, ROADMAP, adr/
+├── docs/                            # ARCHITECTURE, SECURITY, PERFORMANCE, ROADMAP, DEVELOPMENT, DEPLOYMENT, deploy/, adr/
 ├── .github/                         # workflows, dependabot, PR template, CODEOWNERS
 ├── docker-compose.yml               # dev (127.0.0.1-bound ports)
 ├── docker-compose.prod.yml          # prod-like (no published DB/Redis ports)
+├── render.yaml                      # Render Blueprint (staging API)
 ├── .env.example                     # documented variables, NO real secrets
 ├── .nvmrc                           # 26
 ├── pnpm-workspace.yaml
@@ -349,6 +353,8 @@ Each module under `apps/api/src/modules/<name>/` follows the same internal layer
 ## 7. Backend architecture
 
 ### 7.1 Application bootstrap
+
+> **Implemented in Phase 1:** `buildApp`/`server.ts` split, request context, error handler, under-pressure, Swagger, health, graceful shutdown. Telemetry, security headers, cookies, rate limiting, authentication and CSRF arrive in later phases. Current details: [docs/DEVELOPMENT.md → API internals](docs/DEVELOPMENT.md#api-internals).
 
 - `app.ts` exports `buildApp(config)`, which returns a configured Fastify instance **without listening**. Tests use it through `app.inject()`.
 - `server.ts` order: **load telemetry first** (`--import ./dist/infrastructure/telemetry/register.js`) → validate env → `buildApp` → `listen` → register `close-with-grace`.
@@ -706,32 +712,33 @@ All developers and AI agents **must**:
 
 ## 19. Deployment strategy
 
-| Stage                   | Approach                                                                                                                                                                                                                                                                                                                                                                             |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Local dev               | `docker compose up` (Postgres, Redis, Mailpit ❓, optional `observability` profile) with ports bound to **127.0.0.1**. API and web run on the host with `tsx watch` / `vite`.                                                                                                                                                                                                        |
-| CI                      | GitHub Actions: install (frozen lockfile) → lint → typecheck → unit → integration (service containers) → build → OpenAPI diff → dependency/secret/image scans → Docker build. Actions are pinned by commit SHA. `permissions: contents: read` by default.                                                                                                                            |
-| Images                  | Multi-stage: `node:26-trixie-slim` (or `bookworm`) build stage → `gcr.io/distroless/nodejs26-debian*` or `node:26-*-slim` runtime (same libc, see C8). Non-root user, no shell/package manager in runtime where possible, `NODE_ENV=production`, prod dependencies only, read-only root FS, `HEALTHCHECK` (or orchestrator probes). Tag with the git SHA. Never `latest` in deploys. |
-| Staging (free tier)     | Vercel serves the SPA and proxies `/api/*` to the API on Render (Docker image from `apps/api/Dockerfile`). Neon PostgreSQL 18 and Upstash Redis. A push to `main` → CI → migrations → Render deploy hook. Setup and constraints: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).                                                                                                           |
-| Prod-like (single host) | `docker-compose.prod.yml`: proxy (Caddy ❓) publishes 80/443. `api` (≥2 replicas), `worker`, `postgres`, `redis` on an internal network with **no published ports**. Secrets come from Docker secrets or env files outside the repo.                                                                                                                                                 |
-| Migrations              | A one-off `migrate` service/job runs before the new API version starts (expand/contract keeps old and new versions compatible).                                                                                                                                                                                                                                                      |
-| HTTPS                   | TLS terminated at the proxy. HSTS (`max-age=31536000; includeSubDomains` after verification, then consider preload). HTTP → HTTPS redirect.                                                                                                                                                                                                                                          |
-| Secrets                 | Dev: `.env` (git-ignored). Prod: secret manager or Docker secrets. Separate credentials per environment. Rotation procedure documented in [docs/SECURITY.md](docs/SECURITY.md#secrets-management).                                                                                                                                                                                   |
-| Rollback                | Previous image tag redeploy. Migrations are backward compatible (expand/contract), so rollback does not need a down-migration.                                                                                                                                                                                                                                                       |
+| Stage                   | Approach                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Local dev               | `docker compose up` (Postgres, Redis, Mailpit ❓, optional `observability` profile) with ports bound to **127.0.0.1**. API and web run on the host with `tsx watch` / `vite`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| CI                      | ✅ **Today:** install → format → lint → typecheck → unit → migrations → integration → build → API image build + smoke test. 📋 **Planned:** OpenAPI diff, dependency/secret/image scans. GitHub Actions: install (frozen lockfile) → lint → typecheck → unit → integration (service containers) → build → OpenAPI diff → dependency/secret/image scans → Docker build. Actions are pinned by commit SHA. `permissions: contents: read` by default.                                                                                                                                                                                                                                 |
+| Images                  | ✅ **Today** (`apps/api/Dockerfile`): multi-stage `node:26.15-trixie-slim` build → same-image runtime, prod dependencies only, non-root `node` user, application files owned by root (read-only for the process). 📋 **Planned:** distroless runtime, pinned digests, image scanning. Target: multi-stage: `node:26-trixie-slim` (or `bookworm`) build stage → `gcr.io/distroless/nodejs26-debian*` or `node:26-*-slim` runtime (same libc, see C8). Non-root user, no shell/package manager in runtime where possible, `NODE_ENV=production`, prod dependencies only, read-only root FS, `HEALTHCHECK` (or orchestrator probes). Tag with the git SHA. Never `latest` in deploys. |
+| Staging (free tier)     | ✅ **Live since 2026-12-10.** Vercel serves the SPA and proxies `/api/*` to the API on Render (Docker image from `apps/api/Dockerfile`). Neon PostgreSQL 18 and Upstash Redis. A push to `main` → CI → migrations → Render deploy hook. Setup and constraints: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).                                                                                                                                                                                                                                                                                                                                                                           |
+| Prod-like (single host) | `docker-compose.prod.yml`: proxy (Caddy ❓) publishes 80/443. `api` (≥2 replicas), `worker`, `postgres`, `redis` on an internal network with **no published ports**. Secrets come from Docker secrets or env files outside the repo.                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Migrations              | A one-off `migrate` service/job runs before the new API version starts (expand/contract keeps old and new versions compatible).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| HTTPS                   | TLS terminated at the proxy. HSTS (`max-age=31536000; includeSubDomains` after verification, then consider preload). HTTP → HTTPS redirect.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Secrets                 | Dev: `.env` (git-ignored). Prod: secret manager or Docker secrets. Separate credentials per environment. Rotation procedure documented in [docs/SECURITY.md](docs/SECURITY.md#secrets-management).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Rollback                | Previous image tag redeploy. Migrations are backward compatible (expand/contract), so rollback does not need a down-migration.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 
 ---
 
 ## 20. Implementation status tracker
 
-| Area                                                | Status                                                       |
-| --------------------------------------------------- | ------------------------------------------------------------ |
-| Documentation baseline (this file + `docs/*`)       | ✅ Implemented (2026-12-09)                                  |
-| Monorepo, tooling, Docker dev env (Phase 1)         | 🟡 In progress: CI green, awaiting local Docker verification |
-| Authentication (Phase 2)                            | 📋 Proposed                                                  |
-| Security hardening (Phase 3)                        | 📋 Proposed                                                  |
-| Projects, tasks, RBAC (Phase 4)                     | 📋 Proposed                                                  |
-| Caching and query optimization (Phase 5)            | 📋 Proposed                                                  |
-| Quality: tests, load tests, observability (Phase 6) | 📋 Proposed                                                  |
-| Production readiness (Phase 7)                      | 📋 Proposed                                                  |
-| MFA (Phase 8, optional)                             | 📋 Proposed                                                  |
+| Area                                                   | Status                                                                                              |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| Documentation baseline (this file + `docs/*`)          | ✅ Implemented (2026-12-09)                                                                         |
+| Monorepo, tooling, Docker dev env (Phase 1)            | 🟡 In progress: CI green; awaiting the owner's local Docker run (clean clone + `docker compose ps`) |
+| Staging environment (Vercel + Render + Neon + Upstash) | ✅ Implemented (2026-12-10), see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)                           |
+| Authentication (Phase 2)                               | 📋 Proposed                                                                                         |
+| Security hardening (Phase 3)                           | 📋 Proposed                                                                                         |
+| Projects, tasks, RBAC (Phase 4)                        | 📋 Proposed                                                                                         |
+| Caching and query optimization (Phase 5)               | 📋 Proposed                                                                                         |
+| Quality: tests, load tests, observability (Phase 6)    | 📋 Proposed                                                                                         |
+| Production readiness (Phase 7)                         | 📋 Proposed                                                                                         |
+| MFA (Phase 8, optional)                                | 📋 Proposed                                                                                         |
 
 Phase details and acceptance criteria: [docs/ROADMAP.md](docs/ROADMAP.md).
