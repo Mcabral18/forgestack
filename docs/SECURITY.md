@@ -137,6 +137,8 @@ Referrer leakage of tokens in URLs: the verification and reset pages are served 
 
 Layered (see [STACK.md §11.3](../STACK.md#113-csrf-defence-layered)): `SameSite=Lax` + Fetch-Metadata/Origin verification + per-session synchronizer token in `X-CSRF-Token` + JSON-only content type + no state change on GET.
 
+✅ Enforced since Phase 3a: `apps/api/src/plugins/csrf.ts` (Origin / Fetch Metadata, every write) and `plugins/authenticate.ts` (token, authenticated writes). Pre-session writes (login, register, reset) rely on the Origin layer plus JSON-only, as designed.
+
 ### Broken access control and IDOR
 
 - Every resource query is **scoped by the actor**: `JOIN project_members m ON m.project_id = t.project_id AND m.user_id = $actor`. There is no fetch-then-check path.

@@ -62,12 +62,19 @@ afterAll(async () => {
 
 const uniqueEmail = () => `user-${randomUUID()}@example.com`;
 
+/** Cookie plus the matching CSRF token, as the SPA sends them on writes. */
+function sessionHeaders(cookie?: string) {
+  return cookie
+    ? { cookies: { fs_sid: cookie }, headers: { 'x-csrf-token': deriveCsrfToken(cookie) } }
+    : {};
+}
+
 function post(url: string, payload?: object, cookie?: string) {
   return app.inject({
     method: 'POST',
     url: `/api/v1/auth${url}`,
     ...(payload ? { payload } : {}),
-    ...(cookie ? { cookies: { fs_sid: cookie } } : {}),
+    ...sessionHeaders(cookie),
   });
 }
 
@@ -376,6 +383,75 @@ describe('POST /auth/logout', () => {
   it('is idempotent without a session', async () => {
     expect((await post('/logout')).statusCode).toBe(204);
   });
+
+  it('refuses a session without its CSRF token and keeps it signed in', async () => {
+    const address = await registerAndVerify();
+    const { token } = await login(address);
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/logout',
+      cookies: { fs_sid: token },
+    });
+    expect(res.statusCode).toBe(403);
+    expect(res.json()).toMatchObject({ error: { code: 'CSRF_INVALID' } });
+    expect((await getSession(token)).statusCode).toBe(200);
+  });
+});
+
+// --- Phase 3a: CSRF ------------------------------------------------------------------------------
+
+describe('CSRF defence on real sessions', () => {
+  it('needs the token of this session on authenticated writes', async () => {
+    const address = await registerAndVerify();
+    const { token } = await login(address);
+    const other = await login(address);
+    const write = (headers: Record<string, string>) =>
+      app.inject({
+        method: 'DELETE',
+        url: '/api/v1/me/sessions',
+        cookies: { fs_sid: token },
+        headers,
+      });
+
+    for (const headers of [
+      {},
+      { 'x-csrf-token': 'x'.repeat(43) },
+      { 'x-csrf-token': deriveCsrfToken(other.token) },
+    ]) {
+      const res = await write(headers);
+      expect(res.statusCode).toBe(403);
+      expect(res.json()).toMatchObject({ error: { code: 'CSRF_INVALID' } });
+    }
+    // Nothing was revoked by the refused requests.
+    expect((await getSession(other.token)).statusCode).toBe(200);
+
+    const ok = await write({ 'x-csrf-token': deriveCsrfToken(token) });
+    expect(ok.statusCode).toBe(200);
+  });
+
+  it('refuses a login posted from another site', async () => {
+    const address = await registerAndVerify();
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/login',
+      headers: { origin: 'https://evil.example', 'sec-fetch-site': 'cross-site' },
+      payload: { email: address, password: PASSWORD },
+    });
+    expect(res.statusCode).toBe(403);
+    expect(res.cookies).toHaveLength(0);
+  });
+
+  it('accepts a login from the app origin', async () => {
+    const address = await registerAndVerify();
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/login',
+      headers: { origin: config.appOrigin, 'sec-fetch-site': 'same-origin' },
+      payload: { email: address, password: PASSWORD },
+    });
+    expect(res.statusCode).toBe(200);
+  });
 });
 
 // --- cross-cutting ------------------------------------------------------------------------------
@@ -461,7 +537,11 @@ function me(method: 'GET' | 'POST' | 'DELETE', url: string, cookie?: string, pay
     method,
     url: `/api/v1/me${url}`,
     ...(payload ? { payload } : {}),
-    ...(cookie ? { cookies: { fs_sid: cookie } } : {}),
+    ...(method === 'GET'
+      ? cookie
+        ? { cookies: { fs_sid: cookie } }
+        : {}
+      : sessionHeaders(cookie)),
   });
 }
 

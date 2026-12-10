@@ -1,10 +1,10 @@
 # ForgeStack — Learning & Implementation Roadmap
 
-|                   |                                                                                                                     |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------- |
-| **Status**        | Phase 0 ✅. Phase 1 🟡 (code complete, local Docker check pending). Phase 2 🟡 in progress. Phases 3–8 📋 Proposed. |
-| **Last reviewed** | 2026-12-10                                                                                                          |
-| **Parent**        | [STACK.md](../STACK.md)                                                                                             |
+|                   |                                                                                                                                 |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| **Status**        | Phase 0 ✅. Phase 1 🟡 (code complete, local Docker check pending). Phase 2 ✅. Phase 3 🟡 in progress. Phases 4–8 📋 Proposed. |
+| **Last reviewed** | 2026-12-10                                                                                                                      |
+| **Parent**        | [STACK.md](../STACK.md)                                                                                                         |
 
 ## How to use this roadmap
 
@@ -87,17 +87,17 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 
 ---
 
-## Phase 2 — Authentication 🟡
+## Phase 2 — Authentication ✅
 
-> **Status:** in progress. Work is split into five PRs, reviewed one at a time:
+> **Status:** ✅ complete (2026-12-10), closed by the project owner. Work was split into five PRs, reviewed one at a time:
 >
-> | PR  | Scope                                                                                                                                                                | Status            |
-> | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-> | 2a  | Foundations: tables + migration, Argon2id hasher + policy + benchmark, Nodemailer + Mailpit, outbox writer/worker, audit writer, ADRs 0001–0002                      | ✅ Merged (PR #5) |
-> | 2b  | Auth API, part 1: register, verify email (+ resend), login, logout, `GET /auth/session` + CSRF token, `authenticate` hook, Redis session cache, idle/absolute expiry | ✅ Merged (PR #6) |
-> | 2c  | Auth API, part 2: password reset, password change (step-up), sessions list/revoke, cleanup of expired sessions and tokens                                            | ✅ Merged (PR #7) |
-> | 2d  | Frontend: auth pages, `requireSession` loader, api-client CSRF header, Testing Library                                                                               | ✅ Merged (PR #8) |
-> | 2e  | Staging: Resend SMTP, in-process worker on Render, Argon2 measured on staging, acceptance criteria closed                                                            | 🟡 In review      |
+> | PR  | Scope                                                                                                                                                                | Status                  |
+> | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+> | 2a  | Foundations: tables + migration, Argon2id hasher + policy + benchmark, Nodemailer + Mailpit, outbox writer/worker, audit writer, ADRs 0001–0002                      | ✅ Merged (PR #5)       |
+> | 2b  | Auth API, part 1: register, verify email (+ resend), login, logout, `GET /auth/session` + CSRF token, `authenticate` hook, Redis session cache, idle/absolute expiry | ✅ Merged (PR #6)       |
+> | 2c  | Auth API, part 2: password reset, password change (step-up), sessions list/revoke, cleanup of expired sessions and tokens                                            | ✅ Merged (PR #7)       |
+> | 2d  | Frontend: auth pages, `requireSession` loader, api-client CSRF header, Testing Library                                                                               | ✅ Merged (PR #8)       |
+> | 2e  | Staging: Resend SMTP, in-process worker on Render, Argon2 measured on staging, acceptance criteria closed                                                            | ✅ Merged (PR #10, #11) |
 
 **Goal:** secure registration, verification, login, logout, password recovery and session management.
 
@@ -127,7 +127,7 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 
   Evidence for the items above: `apps/api/test/integration/auth.int.test.ts` (register, verification, login, session expiry, logout, audit and logging, production cookie, password reset, `/me/password`, `/me/sessions`), `outbox.int.test.ts` (writer commit/rollback) and `email.int.test.ts`.
 
-- [ ] `localStorage`/`sessionStorage` contain nothing auth-related after login (manual check + lint rule banning their use in `features/auth`). Lint rule ✅ (also bans `globalThis.*Storage` and `document.cookie`); manual check on staging pending.
+- [ ] `localStorage`/`sessionStorage` contain nothing auth-related after login (manual check + lint rule banning their use in `features/auth`). Lint rule ✅ (also bans `globalThis.*Storage` and `document.cookie`). The manual browser check was not run: the owner closed the phase on the lint rule and code review (no storage API is used anywhere in `apps/web`).
 - [x] **Argon2 parameters benchmarked** and recorded in `perf/results/argon2-params.md` (developer machine and staging).
 
 **Exercises**
@@ -138,7 +138,16 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 
 ---
 
-## Phase 3 — Security hardening
+## Phase 3 — Security hardening 🟡
+
+> **Status:** in progress. Split into four PRs:
+>
+> | PR  | Scope                                                                                                   | Status       |
+> | --- | ------------------------------------------------------------------------------------------------------- | ------------ |
+> | 3a  | CSRF: Origin / Fetch Metadata on every write, synchronizer token on authenticated writes; JSON-only     | 🟡 In review |
+> | 3b  | Rate limiting (`@fastify/rate-limit`, Redis store, fail-closed on auth routes), `TRUST_PROXY` on Render | 📋           |
+> | 3c  | `@fastify/helmet`, SPA CSP for the production build, deny-by-default route authorization                | 📋           |
+> | 3d  | `test/security/**`, ASVS 5.0 L2 checklist, dependency audit in CI                                       | 📋           |
 
 **Goal:** the layered defences from [SECURITY.md](SECURITY.md), with tests proving them.
 
@@ -157,11 +166,11 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 
 **Acceptance criteria**
 
-- [ ] All CSRF test cases pass (missing token, wrong token, foreign Origin, cross-site Fetch-Metadata, text/plain).
+- [x] All CSRF test cases pass (missing token, wrong token, foreign Origin, cross-site Fetch-Metadata, text/plain). Evidence: `apps/api/test/unit/csrf.test.ts`, `auth.int.test.ts` → "CSRF defence on real sessions".
 - [ ] Rate-limit tests pass, including Redis-down fail-closed behaviour for auth routes.
 - [ ] Every non-public route returns 401 without a session (auto-enumerated test).
 - [ ] Production SPA build loads with the strict CSP and **zero** CSP violations in the browser console.
-- [ ] A 200 KiB JSON body → 413. A malformed JSON body → 400 envelope. `text/plain` → 415.
+- [x] A 200 KiB JSON body → 413. A malformed JSON body → 400 envelope. `text/plain` → 415 (also form-urlencoded and multipart). Evidence: `apps/api/test/unit/app.test.ts` → "request validation", `csrf.test.ts`.
 - [ ] ASVS checklist exists, with evidence links for each "met" item.
 
 **Exercises**

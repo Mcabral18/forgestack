@@ -44,7 +44,8 @@
 | Auth API part 1 (Phase 2b): register, verify email, login, logout, session + CSRF token                         | ✅                                 |
 | Auth API part 2 (Phase 2c): password reset, password change, step-up, sessions list/revoke, daily cleanup       | ✅                                 |
 | Auth pages (Phase 2d): login, register, verify email, forgot/reset password, account + sessions, route guard    | ✅                                 |
-| Staging email (Phase 2e): Resend SMTP, outbox worker inside the API on Render                                   | 🟡 in review                       |
+| Staging email (Phase 2e): Resend SMTP, outbox worker inside the API on Render                                   | ✅                                 |
+| CSRF enforcement (Phase 3a): Origin / Fetch Metadata on writes, token on authenticated writes                   | 🟡 in review                       |
 | Password reset/change, session management, auth pages, authorization, business features, caching, OpenTelemetry | 📋 Not yet ([ROADMAP](ROADMAP.md)) |
 
 Live staging: web <https://forgestack-gilt.vercel.app> · API <https://forgestack-api.onrender.com>.
@@ -173,7 +174,7 @@ The browser always talks to **one origin** and calls `/api/v1/...` relatively. T
 
 > **Resend (staging email, Phase 2e).** Nodemailer talks to it over plain SMTP, so no SDK is needed: `SMTP_HOST=smtp.resend.com`, `SMTP_PORT=2587` (STARTTLS; Render free blocks outbound ports 25, 465 and 587, so the standard port times out), `SMTP_USER=resend`, `SMTP_PASSWORD` = an API key with **sending access only**. The free plan allows 3,000 emails per month and 100 per day. Without a verified domain, Resend sends only from `onboarding@resend.dev` and only to the account owner's own address: enough for a first test. The staging Resend account belongs to the super admin address, so that account receives its emails; other test accounts register fine but get no email. To email other people, verify a domain (SPF and DKIM DNS records) and set `EMAIL_FROM` to an address on it.
 
-> **Vercel preview deployments** (one per PR) use the same `vercel.json`, so their `/api` also points at the **staging** API and database. Do not test destructive operations on previews.
+> **Vercel preview deployments** (one per PR) use the same `vercel.json`, so their `/api` also points at the **staging** API and database. Since Phase 3a their origin is not `APP_ORIGIN`, so the API refuses their writes (login included) with `403 CSRF_INVALID`: previews are read-only. Test sign-in flows on the production Vercel URL.
 
 ---
 
@@ -321,16 +322,17 @@ Endpoints under `/api/v1/me` (session required, always scoped to the caller):
 - **Session cookie:** `fs_sid` in development, `__Host-fs_sid` + `Secure` in production; `HttpOnly`, `SameSite=Lax`, `Path=/`. The database stores only `sha256(token)`.
 - **Lookup:** `authenticate` (`plugins/authenticate.ts`) resolves the cookie through the Redis cache (`sess:{hash}`, TTL ≤ 60 s) and falls back to PostgreSQL. Expired sessions are deleted and answer `401 SESSION_EXPIRED`.
 - **Expiry:** 24 h idle (sliding, `last_seen_at` written at most every 5 min), 30 days absolute.
-- **CSRF token:** HMAC of the session token; returned by login and `GET /session`. Enforcement arrives in Phase 3.
+- **CSRF token:** HMAC of the session token; returned by login and `GET /session`. `authenticate` requires it in `X-CSRF-Token` on every `POST/PUT/PATCH/DELETE` (constant-time compare of SHA-256 hashes), else `403 CSRF_INVALID`. Logout with a valid session also needs it, so a forged logout cannot end a session.
+- **CSRF origin check:** `plugins/csrf.ts` (`onRequest`, before the body is read) refuses every write whose `Sec-Fetch-Site` is present and not `same-origin`, or whose `Origin` is present and not exactly `APP_ORIGIN` (`403 CSRF_INVALID`). Non-browser clients (curl, tests) send neither header and pass this layer. Locally, open the web app at exactly `APP_ORIGIN` (`http://localhost:5173`, not `127.0.0.1`), or writes are refused.
 - **Step-up:** revoking other sessions needs a password entered in the last 10 minutes (`sessions.reauthenticated_at`, set at login and by `POST /auth/reauthenticate`); otherwise `403 REAUTH_REQUIRED`. A password change always asks for the current password.
 - **Cleanup:** `cleanupExpiredAuthData` (`modules/auth/cleanup.ts`) deletes expired sessions and used/expired tokens in batches of 1000. It runs daily as a periodic task next to the outbox worker (1 min after start, then every 24 h).
 - **Clock:** expiry logic reads an injectable clock (`buildApp({ clock })`), which the integration tests move forward.
-- **Try it locally:** register at `POST /api/v1/auth/register` (Swagger UI), open the email in Mailpit (`:8025`), copy the token after `#token=`, then `POST /verify-email` and `POST /login`. The reset flow works the same way with `POST /password-reset/request` and the "Reset your password" email.
+- **Try it locally:** use the web app, or curl (Swagger UI writes are refused: its `Origin` is the API, not `APP_ORIGIN`). Register at `POST /api/v1/auth/register`, open the email in Mailpit (`:8025`), copy the token after `#token=`, then `POST /verify-email` and `POST /login`. The reset flow works the same way with `POST /password-reset/request` and the "Reset your password" email.
 
 ## API internals
 
 - **`buildApp({ config, dependencies? })`** creates the Fastify instance without listening. Tests inject fake `database`/`redis` objects (`test/helpers/fake-dependencies.ts`). Otherwise real clients are created. The app owns them and closes them in `onClose`.
-- **Server options:** `bodyLimit 100 KiB`, `connectionTimeout 10 s`, `requestTimeout 15 s`, `keepAliveTimeout 72 s`, `maxParamLength 100`, `return503OnClosing`. `text/plain` bodies are rejected (415).
+- **Server options:** `bodyLimit 100 KiB`, `connectionTimeout 10 s`, `requestTimeout 15 s`, `keepAliveTimeout 72 s`, `maxParamLength 100`, `return503OnClosing`. Only JSON bodies are parsed: `text/plain`, form-urlencoded and multipart are rejected (415).
 - **Validation and serialization:** `fastify-type-provider-zod` (Zod 4). Every route declares a response schema: it strips unknown fields.
 - **Errors:** throw `AppError(code, status, safeMessage)`. `plugins/error-handler.ts` maps everything to `{ success: false, error: { code, message, requestId, details? } }`. Unknown errors become a generic 500. Stack traces are logged, never returned. Error codes are a closed enum in `@forgestack/shared`.
 - **Request ids:** `x-request-id` is generated per request (accepted from the client only when `TRUST_PROXY` is configured), echoed in the response header and in error bodies.

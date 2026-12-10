@@ -20,6 +20,7 @@ import { accountRoutes, authRoutes, createAuth } from './modules/auth/index.js';
 import { systemRoutes } from './modules/system/index.js';
 import { createOutbox, type RunningOutbox } from './outbox-handlers.js';
 import { authenticatePlugin } from './plugins/authenticate.js';
+import { csrfPlugin } from './plugins/csrf.js';
 import { errorHandlerPlugin } from './plugins/error-handler.js';
 import { healthPlugin } from './plugins/health.js';
 import { requestContextPlugin } from './plugins/request-context.js';
@@ -158,6 +159,8 @@ export function buildApp({
 
   void app.register(requestContextPlugin);
   void app.register(errorHandlerPlugin);
+  // CSRF layer 2 (Origin / Fetch Metadata) on every state-changing request (STACK.md §11.3).
+  void app.register(csrfPlugin, { appOrigin: config.appOrigin });
   void app.register(underPressure, {
     maxEventLoopDelay: 1_000,
     exposeStatusRoute: false,
