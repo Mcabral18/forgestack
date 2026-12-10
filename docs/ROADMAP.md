@@ -96,8 +96,8 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 > | 2a  | Foundations: tables + migration, Argon2id hasher + policy + benchmark, Nodemailer + Mailpit, outbox writer/worker, audit writer, ADRs 0001–0002                      | ✅ Merged (PR #5) |
 > | 2b  | Auth API, part 1: register, verify email (+ resend), login, logout, `GET /auth/session` + CSRF token, `authenticate` hook, Redis session cache, idle/absolute expiry | ✅ Merged (PR #6) |
 > | 2c  | Auth API, part 2: password reset, password change (step-up), sessions list/revoke, cleanup of expired sessions and tokens                                            | ✅ Merged (PR #7) |
-> | 2d  | Frontend: auth pages, `requireSession` loader, api-client CSRF header, Testing Library                                                                               | 🟡 In review      |
-> | 2e  | Staging: Resend SMTP, in-process worker on Render                                                                                                                    | 📋                |
+> | 2d  | Frontend: auth pages, `requireSession` loader, api-client CSRF header, Testing Library                                                                               | ✅ Merged (PR #8) |
+> | 2e  | Staging: Resend SMTP, in-process worker on Render, Argon2 measured on staging, acceptance criteria closed                                                            | 🟡 In review      |
 
 **Goal:** secure registration, verification, login, logout, password recovery and session management.
 
@@ -115,17 +115,20 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 
 **Acceptance criteria**
 
-- [ ] DB inspection shows no plaintext passwords or tokens: `password_hash` starts with `$argon2id$`, and token columns hold SHA-256 hashes.
-- [ ] Register/resend/reset-request return identical status and body for existing vs new emails (test).
-- [ ] Login with a wrong password and with an unknown email returns the same 401 body (test).
-- [ ] Session cookie has `HttpOnly`, `SameSite=Lax`, `Path=/` (and `Secure` + `__Host-` in prod config) (test).
-- [ ] Login creates a new session token each time. Password change rotates the session and revokes the others. Reset revokes all (tests).
-- [ ] Reset token: single use, 30 min expiry, superseded by a newer request (tests).
-- [ ] Idle and absolute expiry enforced (tests with controlled clock).
-- [ ] No token or password appears in logs (log-capture test).
-- [ ] Emails are delivered to Mailpit only after the transaction commits. A forced rollback sends no email (test).
-- [ ] `localStorage`/`sessionStorage` contain nothing auth-related after login (manual check + lint rule banning their use in `features/auth`).
-- [ ] **Argon2 parameters benchmarked** and recorded in `perf/results/argon2-params.md`.
+- [x] DB inspection shows no plaintext passwords or tokens: `password_hash` starts with `$argon2id$`, and token columns hold SHA-256 hashes.
+- [x] Register/resend/reset-request return identical status and body for existing vs new emails (test).
+- [x] Login with a wrong password and with an unknown email returns the same 401 body (test).
+- [x] Session cookie has `HttpOnly`, `SameSite=Lax`, `Path=/` (and `Secure` + `__Host-` in prod config) (test).
+- [x] Login creates a new session token each time. Password change rotates the session and revokes the others. Reset revokes all (tests).
+- [x] Reset token: single use, 30 min expiry, superseded by a newer request (tests).
+- [x] Idle and absolute expiry enforced (tests with controlled clock).
+- [x] No token or password appears in logs (log-capture test).
+- [x] Emails are delivered to Mailpit only after the transaction commits. A forced rollback sends no email (test).
+
+  Evidence for the items above: `apps/api/test/integration/auth.int.test.ts` (register, verification, login, session expiry, logout, audit and logging, production cookie, password reset, `/me/password`, `/me/sessions`), `outbox.int.test.ts` (writer commit/rollback) and `email.int.test.ts`.
+
+- [ ] `localStorage`/`sessionStorage` contain nothing auth-related after login (manual check + lint rule banning their use in `features/auth`). Lint rule ✅ (also bans `globalThis.*Storage` and `document.cookie`); manual check on staging pending.
+- [x] **Argon2 parameters benchmarked** and recorded in `perf/results/argon2-params.md` (developer machine and staging).
 
 **Exercises**
 
