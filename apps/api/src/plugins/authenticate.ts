@@ -5,6 +5,7 @@ import fp from 'fastify-plugin';
 import { AppError } from '../shared/app-error.js';
 import { tokenMatchesHash } from '../shared/crypto.js';
 import { csrfError, isUnsafeMethod } from './csrf.js';
+import type { LimitRule } from './rate-limit.js';
 
 export const CSRF_HEADER = 'x-csrf-token';
 
@@ -44,6 +45,8 @@ export type AuthenticatePluginOptions = {
   cookieName: string;
   clearCookieOptions: CookieSerializeOptions;
   resolveSession: ResolveSession;
+  /** Per-user limit on authenticated writes (needs the rate-limit plugin registered first). */
+  writeLimits?: readonly LimitRule[];
 };
 
 /**
@@ -54,6 +57,7 @@ export type AuthenticatePluginOptions = {
 export const authenticatePlugin = fp<AuthenticatePluginOptions>(
   (app: FastifyInstance, options, done) => {
     app.decorateRequest('session', null);
+    const limitWrites = options.writeLimits ? app.limit(options.writeLimits) : null;
 
     app.decorate('authenticate', async (request: FastifyRequest, reply: FastifyReply) => {
       const token = request.cookies[options.cookieName];
@@ -79,6 +83,8 @@ export const authenticatePlugin = fp<AuthenticatePluginOptions>(
         }
       }
       request.session = { ...result.session, token };
+      if (limitWrites && isUnsafeMethod(request.method))
+        await limitWrites.call(app, request, reply);
     });
 
     done();

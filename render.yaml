@@ -25,6 +25,9 @@ services:
         value: 'false'
       - key: DB_POOL_MAX
         value: '5'
+      # Visitor → Vercel → Render proxy → API: trust 2 hops to read the visitor IP (rate limits).
+      - key: TRUST_PROXY
+        value: '2'
       # Phase 2e: email through Resend SMTP (STARTTLS), worker inside the API (ADR 0001).
       - key: SMTP_HOST
         value: smtp.resend.com

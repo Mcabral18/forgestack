@@ -263,20 +263,25 @@ TOTP (RFC 6238) with secrets encrypted at rest (AES-256-GCM, key from secret man
 
 Implemented with `@fastify/rate-limit` + Redis store. Values are **provisional**; tune them from observed traffic.
 
-| Endpoint                            | Key                  | Limit                                | On Redis failure      |
-| ----------------------------------- | -------------------- | ------------------------------------ | --------------------- |
-| Global (all routes)                 | client IP            | 300 req / min                        | fail open             |
-| `POST /auth/login`                  | IP                   | 10 / min, 50 / hour                  | **fail closed (503)** |
-| `POST /auth/login`                  | `sha256(email)`      | 5 / 15 min, then exponential backoff | **fail closed**       |
-| `POST /auth/register`               | IP                   | 5 / hour                             | **fail closed**       |
-| `POST /auth/password-reset/request` | IP + `sha256(email)` | 3 / hour per email, 10 / hour per IP | **fail closed**       |
-| `POST /auth/verify-email/resend`    | IP + `sha256(email)` | 3 / hour per email                   | **fail closed**       |
-| `POST /auth/password-reset/confirm` | IP                   | 10 / hour                            | **fail closed**       |
-| Mutations (authenticated)           | `userId`             | 120 / min                            | fail open             |
+| Endpoint                                         | Key                  | Limit                                             | On Redis failure      |
+| ------------------------------------------------ | -------------------- | ------------------------------------------------- | --------------------- |
+| Global (all routes)                              | client IP            | 300 req / min                                     | fail open             |
+| `POST /auth/login`                               | IP                   | 10 / min, 50 / hour                               | **fail closed (503)** |
+| `POST /auth/login`                               | `sha256(email)`      | 5 / 15 min, then exponential backoff              | **fail closed**       |
+| `POST /auth/register`                            | IP                   | 5 / hour                                          | **fail closed**       |
+| `POST /auth/password-reset/request`              | IP + `sha256(email)` | 3 / hour per email, 10 / hour per IP              | **fail closed**       |
+| `POST /auth/verify-email/resend`                 | IP + `sha256(email)` | 3 / hour per email, 10 / hour per IP              | **fail closed**       |
+| `POST /auth/password-reset/confirm`              | IP                   | 10 / hour                                         | **fail closed**       |
+| `POST /auth/reauthenticate`, `POST /me/password` | `userId`             | 5 / 15 min (password guesses on a stolen session) | **fail closed**       |
+| Mutations (authenticated)                        | `userId`             | 120 / min                                         | fail open             |
 
-- Client IP is derived via `trustProxy` set to the **exact proxy address**, never `true`.
+✅ Implemented in Phase 3b: `apps/api/src/plugins/rate-limit.ts` (`RATE_LIMIT_POLICY`). Health checks are exempt from the global limit. Counters live in Redis under `rl:*`, every key has a TTL, and email keys use `sha256(email)`, never the address.
+
+- Client IP is derived via `trustProxy` set to the **exact proxy address**, never `true`. **Staging exception:** Vercel and Render proxy addresses are not fixed, so staging trusts a hop count (`TRUST_PROXY=2`: Vercel, then Render's proxy).
+- ⚠️ **Known gap (accepted for this learning project, 2026-12-10):** the Render URL is public. A client that calls `https://forgestack-api.onrender.com` directly, bypassing Vercel, can put any address in `X-Forwarded-For` and so evade the **per-IP** limits. Per-account and per-user limits still apply. The fix, not implemented: Vercel adds a secret header to every proxied request (a `routes` transform reading an environment variable) and the API refuses `/api` requests without it.
 - Responses: `429 RATE_LIMITED` + `Retry-After`. Auth-limit messages do not reveal whether the account exists.
-- Rate-limit rejections are logged (sampled) and counted in metrics, so attack dashboards are possible.
+- Rate-limit rejections are logged (`Rate limit exceeded`, with the rule name). Metrics come with OpenTelemetry (Phase 6).
+- The per-account login limit counts every attempt, so it can also lock out a real user for up to 15 minutes (longer with backoff) while an attack runs. This is the accepted trade-off of account-keyed limits.
 
 ---
 

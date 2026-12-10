@@ -14,6 +14,7 @@ import type { CookieSerializeOptions } from '@fastify/cookie';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
+import type { RateLimitPolicy } from '../../plugins/rate-limit.js';
 import { AppError } from '../../shared/app-error.js';
 import type { AccountService } from './account-service.js';
 import { ACCEPTED_MESSAGE, type AuthService, type RequestContext } from './service.js';
@@ -25,6 +26,7 @@ export type AuthRoutesOptions = {
   cookieName: string;
   cookieOptions: CookieSerializeOptions;
   clearCookieOptions: CookieSerializeOptions;
+  limits: RateLimitPolicy;
 };
 
 export function requestContext(request: FastifyRequest): RequestContext {
@@ -41,6 +43,7 @@ export const errors = {
   400: errorResponseSchema,
   401: errorResponseSchema,
   403: errorResponseSchema,
+  429: errorResponseSchema,
   503: errorResponseSchema,
 };
 
@@ -49,7 +52,7 @@ export const errors = {
  * CSRF: Origin/Fetch Metadata on every write (csrf plugin); the token on authenticated writes.
  */
 export const authRoutes: FastifyPluginCallbackZod<AuthRoutesOptions> = (app, options, done) => {
-  const { service, account, cookieName, cookieOptions, clearCookieOptions } = options;
+  const { service, account, cookieName, cookieOptions, clearCookieOptions, limits } = options;
 
   // Auth responses carry personal data or tokens: never cache them anywhere.
   app.addHook('onSend', (_request, reply, payload, next) => {
@@ -60,6 +63,7 @@ export const authRoutes: FastifyPluginCallbackZod<AuthRoutesOptions> = (app, opt
   app.post(
     '/register',
     {
+      preHandler: app.limit(limits.register),
       schema: {
         tags: ['auth'],
         summary: 'Create an account (sends a verification email)',
@@ -92,6 +96,7 @@ export const authRoutes: FastifyPluginCallbackZod<AuthRoutesOptions> = (app, opt
   app.post(
     '/verify-email/resend',
     {
+      preHandler: app.limit(limits.resendVerification),
       schema: {
         tags: ['auth'],
         summary: 'Send the verification email again',
@@ -108,6 +113,7 @@ export const authRoutes: FastifyPluginCallbackZod<AuthRoutesOptions> = (app, opt
   app.post(
     '/password-reset/request',
     {
+      preHandler: app.limit(limits.passwordResetRequest),
       schema: {
         tags: ['auth'],
         summary: 'Send a password reset link (same answer for every address)',
@@ -124,6 +130,7 @@ export const authRoutes: FastifyPluginCallbackZod<AuthRoutesOptions> = (app, opt
   app.post(
     '/password-reset/confirm',
     {
+      preHandler: app.limit(limits.passwordResetConfirm),
       schema: {
         tags: ['auth'],
         summary: 'Set a new password with the token from the email; signs out every session',
@@ -145,7 +152,7 @@ export const authRoutes: FastifyPluginCallbackZod<AuthRoutesOptions> = (app, opt
   app.post(
     '/reauthenticate',
     {
-      preHandler: app.authenticate,
+      preHandler: [app.authenticate, app.limit(limits.passwordCheck)],
       schema: {
         tags: ['auth'],
         summary: 'Step-up: re-enter the password before a sensitive action',
@@ -164,6 +171,7 @@ export const authRoutes: FastifyPluginCallbackZod<AuthRoutesOptions> = (app, opt
   app.post(
     '/login',
     {
+      preHandler: app.limit(limits.login),
       schema: {
         tags: ['auth'],
         summary: 'Sign in; sets the session cookie',

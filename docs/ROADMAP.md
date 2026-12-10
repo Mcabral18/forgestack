@@ -142,12 +142,12 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 
 > **Status:** in progress. Split into four PRs:
 >
-> | PR  | Scope                                                                                                   | Status       |
-> | --- | ------------------------------------------------------------------------------------------------------- | ------------ |
-> | 3a  | CSRF: Origin / Fetch Metadata on every write, synchronizer token on authenticated writes; JSON-only     | 🟡 In review |
-> | 3b  | Rate limiting (`@fastify/rate-limit`, Redis store, fail-closed on auth routes), `TRUST_PROXY` on Render | 📋           |
-> | 3c  | `@fastify/helmet`, SPA CSP for the production build, deny-by-default route authorization                | 📋           |
-> | 3d  | `test/security/**`, ASVS 5.0 L2 checklist, dependency audit in CI                                       | 📋           |
+> | PR  | Scope                                                                                                   | Status             |
+> | --- | ------------------------------------------------------------------------------------------------------- | ------------------ |
+> | 3a  | CSRF: Origin / Fetch Metadata on every write, synchronizer token on authenticated writes; JSON-only     | ✅ Merged (PR #12) |
+> | 3b  | Rate limiting (`@fastify/rate-limit`, Redis store, fail-closed on auth routes), `TRUST_PROXY` on Render | 🟡 In review       |
+> | 3c  | `@fastify/helmet`, SPA CSP for the production build, deny-by-default route authorization                | 📋                 |
+> | 3d  | `test/security/**`, ASVS 5.0 L2 checklist, dependency audit in CI                                       | 📋                 |
 
 **Goal:** the layered defences from [SECURITY.md](SECURITY.md), with tests proving them.
 
@@ -167,7 +167,7 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 **Acceptance criteria**
 
 - [x] All CSRF test cases pass (missing token, wrong token, foreign Origin, cross-site Fetch-Metadata, text/plain). Evidence: `apps/api/test/unit/csrf.test.ts`, `auth.int.test.ts` → "CSRF defence on real sessions".
-- [ ] Rate-limit tests pass, including Redis-down fail-closed behaviour for auth routes.
+- [x] Rate-limit tests pass, including Redis-down fail-closed behaviour for auth routes. Evidence: `apps/api/test/unit/rate-limit.test.ts`, `test/integration/rate-limit.int.test.ts`.
 - [ ] Every non-public route returns 401 without a session (auto-enumerated test).
 - [ ] Production SPA build loads with the strict CSP and **zero** CSP violations in the browser console.
 - [x] A 200 KiB JSON body → 413. A malformed JSON body → 400 envelope. `text/plain` → 415 (also form-urlencoded and multipart). Evidence: `apps/api/test/unit/app.test.ts` → "request validation", `csrf.test.ts`.
