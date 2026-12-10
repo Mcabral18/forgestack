@@ -237,19 +237,21 @@ TOTP (RFC 6238) with secrets encrypted at rest (AES-256-GCM, key from secret man
 
 ## Secure session handling
 
-| Control          | Requirement                                                                                                                   |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Generation       | `crypto.randomBytes(32).toString('base64url')`                                                                                |
-| Storage          | `sessions.token_hash = sha256(token)`. The raw token exists only in the cookie and in memory during the request.              |
-| Cookie           | `__Host-fs_sid`, `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, no `Domain`, `Max-Age` = absolute lifetime                   |
-| Lookup           | Redis cache `sess:{hash}` (TTL ≤ 60 s) → fallback Postgres. Expired → delete + 401.                                           |
-| Idle timeout     | 24 h, sliding. `last_seen_at` write throttled to once per 5 min.                                                              |
-| Absolute timeout | 30 days                                                                                                                       |
-| Rotation         | On login (new), password change, role change, MFA change. The old session is deleted.                                         |
-| Revocation       | Delete row + cache key. On password reset or change, delete **all** sessions of the user (except the new one after a change). |
-| Logout           | Server-side deletion + cookie clearing. Client clears the TanStack Query cache (`queryClient.clear()`).                       |
-| Cleanup          | Periodic job deletes expired sessions and tokens (daily).                                                                     |
-| Never            | Tokens in URLs, `localStorage`, `sessionStorage`, logs, or analytics                                                          |
+| Control          | Requirement                                                                                                                                                                                                                                                                    |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Generation       | `crypto.randomBytes(32).toString('base64url')`                                                                                                                                                                                                                                 |
+| Storage          | `sessions.token_hash = sha256(token)`. The raw token exists only in the cookie and in memory during the request.                                                                                                                                                               |
+| CSRF token       | `HMAC-SHA256(key = session token, "forgestack-csrf-v1")`, base64url. Stable for the session's life, so `GET /auth/session` can return it after a reload. Only `sha256(csrfToken)` is stored (`sessions.csrf_hash`). Anyone able to derive it already holds the session cookie. |
+| Cookie           | `__Host-fs_sid`, `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, no `Domain`, `Max-Age` = absolute lifetime                                                                                                                                                                    |
+| Lookup           | Redis cache `sess:{hash}` (TTL ≤ 60 s) → fallback Postgres. Expired → delete + 401.                                                                                                                                                                                            |
+| Idle timeout     | 24 h, sliding. `last_seen_at` write throttled to once per 5 min.                                                                                                                                                                                                               |
+| Absolute timeout | 30 days                                                                                                                                                                                                                                                                        |
+| Rotation         | On login (new), password change, role change, MFA change. The old session is deleted.                                                                                                                                                                                          |
+| Revocation       | Delete row + cache key. On password reset or change, delete **all** sessions of the user (except the new one after a change).                                                                                                                                                  |
+| Logout           | Server-side deletion + cookie clearing. Client clears the TanStack Query cache (`queryClient.clear()`).                                                                                                                                                                        |
+| Cleanup          | Periodic job deletes expired sessions and tokens (daily).                                                                                                                                                                                                                      |
+| Email links      | The token travels in the URL **fragment** (`/verify-email#token=…`). Browsers never send fragments to servers, so tokens stay out of access logs, proxies and `Referer` headers. The SPA reads the fragment and POSTs it.                                                      |
+| Never            | Session tokens in URLs, `localStorage`, `sessionStorage`, logs, or analytics                                                                                                                                                                                                   |
 
 ---
 

@@ -1,0 +1,41 @@
+import type { FastifyBaseLogger } from 'fastify';
+import type { Redis } from 'ioredis';
+import type { Config } from '../../config/env.js';
+import type { Db } from '../../infrastructure/database/client.js';
+import type { Clock } from '../../shared/clock.js';
+import { clearedSessionCookieOptions, sessionCookieName, sessionCookieOptions } from './cookies.js';
+import { createPasswordHasher } from './password.js';
+import { createAuthService } from './service.js';
+import { createSessionService } from './sessions.js';
+
+export { authRoutes, type AuthRoutesOptions } from './routes.js';
+export { createAuthEmailHandlers, emailLink, SEND_VERIFICATION_EMAIL_JOB } from './emails.js';
+export { deriveCsrfToken } from './sessions.js';
+
+/** Wires the auth module's services from the app's dependencies. */
+export function createAuth(deps: {
+  db: Db;
+  redis: Redis;
+  config: Pick<Config, 'argon2' | 'isProduction'>;
+  clock: Clock;
+  logger: Pick<FastifyBaseLogger, 'warn'>;
+}) {
+  const hasher = createPasswordHasher(deps.config.argon2);
+  const sessions = createSessionService({
+    db: deps.db,
+    redis: deps.redis,
+    clock: deps.clock,
+    logger: deps.logger,
+  });
+  const service = createAuthService({ db: deps.db, hasher, sessions, clock: deps.clock });
+  return {
+    hasher,
+    sessions,
+    service,
+    cookieName: sessionCookieName(deps.config.isProduction),
+    cookieOptions: sessionCookieOptions(deps.config.isProduction),
+    clearCookieOptions: clearedSessionCookieOptions(deps.config.isProduction),
+  };
+}
+
+export type Auth = ReturnType<typeof createAuth>;

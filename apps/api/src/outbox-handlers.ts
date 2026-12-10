@@ -12,16 +12,26 @@ import {
   type OutboxWorker,
   type OutboxWorkerOptions,
 } from './infrastructure/outbox/index.js';
+import { createAuthEmailHandlers } from './modules/auth/index.js';
+import { systemClock, type Clock } from './shared/clock.js';
 
 /**
  * Composition root for outbox job handlers: the one place that maps job types to code.
- * Feature modules contribute their handlers here (e.g. auth's verification email in Phase 2b).
+ * Feature modules contribute their handlers here.
  */
 export function buildOutboxHandlers(deps: {
+  db: Db;
   transport: EmailTransport;
   config: Pick<Config, 'appOrigin'>;
+  clock?: Clock;
 }): OutboxHandlers {
   return {
+    ...createAuthEmailHandlers({
+      db: deps.db,
+      transport: deps.transport,
+      appOrigin: deps.config.appOrigin,
+      clock: deps.clock ?? systemClock,
+    }),
     [SEND_EMAIL_JOB]: createSendEmailHandler({
       transport: deps.transport,
       appOrigin: deps.config.appOrigin,
@@ -42,11 +52,17 @@ export function createOutbox(deps: {
   config: Pick<Config, 'appOrigin'>;
   email: EmailConfig;
   logger: OutboxWorkerOptions['logger'];
+  clock?: Clock;
 }): RunningOutbox {
   const transport = createEmailTransport(deps.email);
   const worker = createOutboxWorker({
     db: deps.db,
-    handlers: buildOutboxHandlers({ transport, config: deps.config }),
+    handlers: buildOutboxHandlers({
+      db: deps.db,
+      transport,
+      config: deps.config,
+      ...(deps.clock ? { clock: deps.clock } : {}),
+    }),
     logger: deps.logger,
   });
   return {

@@ -89,14 +89,15 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 
 ## Phase 2 — Authentication 🟡
 
-> **Status:** in progress. Work is split into four PRs, reviewed one at a time:
+> **Status:** in progress. Work is split into five PRs, reviewed one at a time:
 >
-> | PR  | Scope                                                                                                                                           | Status       |
-> | --- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-> | 2a  | Foundations: tables + migration, Argon2id hasher + policy + benchmark, Nodemailer + Mailpit, outbox writer/worker, audit writer, ADRs 0001–0002 | 🟡 In review |
-> | 2b  | Auth API: register, verify, login/logout, session + CSRF token, reset, change password, sessions list/revoke, `authenticate` hook, cleanup job  | 📋           |
-> | 2c  | Frontend: auth pages, `requireSession` loader, api-client CSRF header, Testing Library                                                          | 📋           |
-> | 2d  | Staging: Brevo SMTP, in-process worker on Render                                                                                                | 📋           |
+> | PR  | Scope                                                                                                                                                                | Status            |
+> | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+> | 2a  | Foundations: tables + migration, Argon2id hasher + policy + benchmark, Nodemailer + Mailpit, outbox writer/worker, audit writer, ADRs 0001–0002                      | ✅ Merged (PR #5) |
+> | 2b  | Auth API, part 1: register, verify email (+ resend), login, logout, `GET /auth/session` + CSRF token, `authenticate` hook, Redis session cache, idle/absolute expiry | 🟡 In review      |
+> | 2c  | Auth API, part 2: password reset, password change (step-up), sessions list/revoke, cleanup of expired sessions and tokens                                            | 📋                |
+> | 2d  | Frontend: auth pages, `requireSession` loader, api-client CSRF header, Testing Library                                                                               | 📋                |
+> | 2e  | Staging: Brevo SMTP, in-process worker on Render                                                                                                                     | 📋                |
 
 **Goal:** secure registration, verification, login, logout, password recovery and session management.
 

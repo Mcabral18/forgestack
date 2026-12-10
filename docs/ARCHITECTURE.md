@@ -221,11 +221,11 @@ sequenceDiagram
     A->>D: BEGIN; INSERT user(email_verified_at NULL);<br/>INSERT outbox(send_verification_email {userId}); COMMIT
   else email already registered
     A->>A: argon2id hash of dummy (equalize timing)
-    A->>D: INSERT outbox(send_"account exists" notice email)
+    A->>D: INSERT outbox: verified → "account exists" notice email;<br/>unverified → send_verification_email again
   end
   A-->>U: 202 "If the address can be used, we sent an email" (identical response)
   O->>D: INSERT verification token (sha256), superseding older unused ones
-  O->>O: send email with link /verify-email?token=… (token only in memory, ADR 0002)
+  O->>O: send email with link /verify-email#token=… (fragment; token only in memory, ADR 0002)
   U->>A: POST /auth/verify-email {token}
   A->>D: UPDATE tokens SET used_at=now() WHERE token_hash=sha256($t) AND used_at IS NULL AND expires_at>now() RETURNING user_id
   A->>D: UPDATE users SET email_verified_at=now()
