@@ -1,3 +1,4 @@
+import type { UserRole } from '@forgestack/shared';
 import type { CookieSerializeOptions } from '@fastify/cookie';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import fp from 'fastify-plugin';
@@ -7,7 +8,7 @@ import { AppError } from '../shared/app-error.js';
 export type RequestSession = {
   id: string;
   userId: string;
-  role: 'user' | 'admin';
+  role: UserRole;
   csrfHash: Buffer;
   reauthenticatedAt: Date;
   /** Raw cookie token: kept in memory for this request only, never logged or stored. */

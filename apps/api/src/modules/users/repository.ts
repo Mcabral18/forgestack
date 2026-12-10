@@ -1,12 +1,12 @@
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { DbExecutor } from '../../infrastructure/database/client.js';
-import { users } from '../../infrastructure/database/schema/index.js';
+import { users, type UserRole } from '../../infrastructure/database/schema/index.js';
 
 export type UserRecord = {
   id: string;
   email: string;
   displayName: string;
-  role: 'user' | 'admin';
+  role: UserRole;
   status: 'active' | 'locked' | 'disabled';
   emailVerifiedAt: Date | null;
 };
@@ -50,6 +50,40 @@ export async function insertUser(
       email: input.email,
       passwordHash: input.passwordHash,
       displayName: input.displayName,
+      createdAt: input.now,
+      updatedAt: input.now,
+    })
+    .onConflictDoNothing({ target: users.email })
+    .returning({ id: users.id });
+  return row?.id ?? null;
+}
+
+/** Sets the global role and marks the email verified (keeps an earlier verification time). */
+export async function updateRoleAndVerify(
+  db: DbExecutor,
+  id: string,
+  role: UserRole,
+  now: Date,
+): Promise<void> {
+  await db
+    .update(users)
+    .set({ role, emailVerifiedAt: sql`coalesce(${users.emailVerifiedAt}, ${now})`, updatedAt: now })
+    .where(eq(users.id, id));
+}
+
+/** Inserts a user with a given role and a verified email. Null when the email is taken. */
+export async function insertVerifiedUser(
+  db: DbExecutor,
+  input: { email: string; passwordHash: string; displayName: string; role: UserRole; now: Date },
+): Promise<string | null> {
+  const [row] = await db
+    .insert(users)
+    .values({
+      email: input.email,
+      passwordHash: input.passwordHash,
+      displayName: input.displayName,
+      role: input.role,
+      emailVerifiedAt: input.now,
       createdAt: input.now,
       updatedAt: input.now,
     })

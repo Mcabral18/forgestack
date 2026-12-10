@@ -66,7 +66,7 @@ When something is implemented, update its marker **in the same PR** that impleme
 
 | Term                | Definition                                                                                                                                |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| **User**            | A person with an account. Has a _global role_: `user` or `admin`.                                                                         |
+| **User**            | A person with an account. Has a _global role_: `user`, `admin` or `super_admin`.                                                          |
 | **Session**         | A server-side record that represents an authenticated browser. The browser holds only an opaque, random identifier in an HttpOnly cookie. |
 | **Project**         | A container for tasks. Owned by one user and shared with members.                                                                         |
 | **Project member**  | A (project, user, role) triple. Project roles: `owner`, `admin`, `member`, `viewer`.                                                      |

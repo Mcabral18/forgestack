@@ -17,6 +17,7 @@ export const AUDIT_ACTIONS = [
   'auth.session.revoke',
   'auth.reauthenticate',
   'auth.reauthenticate.failure',
+  'admin.user.bootstrap',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

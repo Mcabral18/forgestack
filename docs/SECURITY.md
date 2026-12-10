@@ -103,7 +103,7 @@ Method: STRIDE over the data-flow diagram in [ARCHITECTURE.md](ARCHITECTURE.md#s
 | `/api/v1/me/**`                            | session                  | Own profile and sessions only                                                  |
 | `/api/v1/projects/**`, `/api/v1/tasks/**`  | session                  | Membership-scoped                                                              |
 | `/api/v1/notifications/**`                 | session                  | Owner-scoped                                                                   |
-| `/api/v1/admin/**`                         | session + global `admin` | Audited                                                                        |
+| `/api/v1/admin/**`                         | session + global `admin` | Audited. `super_admin` passes every `admin` check                              |
 | `/api/docs` (OpenAPI UI)                   | dev only                 | Disabled or admin-protected in prod                                            |
 | `/health/live`, `/health/ready`            | none                     | Minimal body. Not routed publicly (or minimal).                                |
 | Email links                                | —                        | Point only to the configured `APP_ORIGIN`. Never built from the `Host` header. |
@@ -393,7 +393,7 @@ Rules:
 - IP addresses are personal data: retain access logs for at most 30 days and audit logs for 1 year (provisional).
 - A unit test asserts that redaction works for each path.
 
-Audit events (minimum): `auth.register`, `auth.login.success`, `auth.login.failure` (without password), `auth.logout`, `auth.password.reset.request`, `auth.password.reset.complete`, `auth.password.change`, `auth.session.revoke`, `auth.reauthenticate`, `auth.reauthenticate.failure`, `auth.email.verify`, `project.create|update|archive|delete`, `project.member.add|role_change|remove`, `task.delete`, `admin.*`.
+Audit events (minimum): `auth.register`, `auth.login.success`, `auth.login.failure` (without password), `auth.logout`, `auth.password.reset.request`, `auth.password.reset.complete`, `auth.password.change`, `auth.session.revoke`, `auth.reauthenticate`, `auth.reauthenticate.failure`, `auth.email.verify`, `project.create|update|archive|delete`, `project.member.add|role_change|remove`, `task.delete`, `admin.*` (today: `admin.user.bootstrap`, written by the super admin command).
 
 ---
 

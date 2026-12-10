@@ -277,7 +277,7 @@ Unverified email on login: return the same generic 401, or a distinct `EMAIL_NOT
 
 Two layers:
 
-1. **Global role** (`users.role`): `user` | `admin`. Admins can access the admin user list and audit log viewer. Admin does **not** implicitly grant access to project content (least privilege). A separate, audited "support access" feature would be required for that.
+1. **Global role** (`users.role`): `user` | `admin` | `super_admin`. `super_admin` has every `admin` permission (check with `hasAdminAccess(role)` from `@forgestack/shared`); super-admin-only features may be added later. It is never granted over HTTP: only the operator command `admin:super-admin` sets it (audited). Admins can access the admin user list and audit log viewer. Admin does **not** implicitly grant access to project content (least privilege). A separate, audited "support access" feature would be required for that.
 2. **Project role** (`project_members.role`):
 
 | Permission                  | owner | admin | member | viewer |
@@ -320,7 +320,7 @@ erDiagram
     text email UK "lower-cased"
     text password_hash "argon2id PHC"
     text display_name
-    text role "user|admin"
+    text role "user|admin|super_admin"
     text status "active|locked|disabled"
     timestamptz email_verified_at
     timestamptz created_at

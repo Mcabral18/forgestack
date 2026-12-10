@@ -41,7 +41,14 @@ export type VerifyEmailBody = z.infer<typeof verifyEmailBodySchema>;
 export const resendVerificationBodySchema = z.object({ email: emailSchema });
 export type ResendVerificationBody = z.infer<typeof resendVerificationBodySchema>;
 
-export const USER_ROLES = ['user', 'admin'] as const;
+/** Global roles. `super_admin` has every `admin` permission (more may come later). */
+export const USER_ROLES = ['user', 'admin', 'super_admin'] as const;
+export type UserRole = (typeof USER_ROLES)[number];
+
+/** Admin pages and endpoints: `admin` and `super_admin`. The API always re-checks. */
+export function hasAdminAccess(role: UserRole): boolean {
+  return role === 'admin' || role === 'super_admin';
+}
 
 export const sessionUserSchema = z.object({
   id: z.uuid(),
