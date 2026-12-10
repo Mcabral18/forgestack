@@ -28,8 +28,9 @@ services:
       # Phase 2e: email through Resend SMTP (STARTTLS), worker inside the API (ADR 0001).
       - key: SMTP_HOST
         value: smtp.resend.com
+      # Render free blocks outbound 25, 465 and 587; Resend also listens on 2587 (STARTTLS).
       - key: SMTP_PORT
-        value: '587'
+        value: '2587'
       - key: SMTP_SECURE
         value: 'false'
       - key: SMTP_USER

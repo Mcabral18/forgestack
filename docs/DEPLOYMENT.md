@@ -131,6 +131,7 @@ gh secret set RENDER_DEPLOY_HOOK_URL --env staging
 
 - **Neon cold start:** after 5 min idle the Neon compute suspends. The first `/health/ready` checks then report `database: down` because waking takes longer than the 500 ms readiness timeout. They turn `up` within seconds. Readiness is not used by Render (it probes `/health/live`), so this does not cause restarts. Afterwards readiness answered in about 120 ms end to end.
 - **Render cold start:** the first request after 15 min idle can take about 1 min.
+- **SMTP ports on Render free:** outbound 25, 465 and 587 are blocked (since September 2025). With `SMTP_PORT=587` every send ended in `Connection timeout` and the job was retried. Resend also accepts STARTTLS on **2587**, which is not blocked; staging uses it.
 - **Migrations run before the new API is live.** The deploy hook only starts a Render build, which takes a few minutes, while the migration is already applied. So a migration must never write data the running (old) API cannot read. Seen on 2026-12-10: after the `super_admin` CHECK change, a super admin account created right away got `500` on login for about a minute, because the old API could not serialize the new role. Wait for the new version (or keep new values out of the data) before using them.
 
 ## Rollback
