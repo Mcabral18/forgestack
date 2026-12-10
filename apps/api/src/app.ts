@@ -22,6 +22,7 @@ import { createOutbox, type RunningOutbox } from './outbox-handlers.js';
 import { authenticatePlugin } from './plugins/authenticate.js';
 import { csrfPlugin } from './plugins/csrf.js';
 import { errorHandlerPlugin } from './plugins/error-handler.js';
+import { RATE_LIMIT_POLICY, rateLimitPlugin, type RateLimitPolicy } from './plugins/rate-limit.js';
 import { healthPlugin } from './plugins/health.js';
 import { requestContextPlugin } from './plugins/request-context.js';
 import { systemClock, type Clock } from './shared/clock.js';
@@ -45,6 +46,8 @@ export type BuildAppOptions = {
   clock?: Clock;
   /** Tests capture log output here (e.g. to prove that secrets are never logged). */
   logStream?: DestinationStream;
+  /** Tests raise the limits so unrelated suites are not throttled. */
+  rateLimitPolicy?: RateLimitPolicy;
 };
 
 const REQUEST_ID_PATTERN = /^[A-Za-z0-9-]{8,64}$/;
@@ -53,11 +56,27 @@ function requestIdGenerator(config: Config): (req: IncomingMessage) => string {
   return (req) => {
     // Accept an inbound id only when a trusted proxy sets it (STACK.md §16).
     const inbound = req.headers['x-request-id'];
-    if (config.trustProxy && typeof inbound === 'string' && REQUEST_ID_PATTERN.test(inbound)) {
+    // Only with fixed proxy addresses: with a hop count, a direct caller could set it.
+    if (
+      Array.isArray(config.trustProxy) &&
+      typeof inbound === 'string' &&
+      REQUEST_ID_PATTERN.test(inbound)
+    ) {
       return inbound;
     }
     return randomUUID();
   };
+}
+
+/**
+ * A hop count becomes a trust function (Fastify accepts a number at runtime, but its types do
+ * not): the first `hops` addresses, counted from the socket, are trusted proxies.
+ */
+function trustProxySetting(
+  value: Config['trustProxy'],
+): string[] | boolean | ((address: string, hop: number) => boolean) {
+  if (typeof value === 'number') return (_address, hop) => hop < value;
+  return value;
 }
 
 /** Rate-limits repetitive dependency error logs (e.g. Redis reconnect loops) to one per window. */
@@ -100,6 +119,7 @@ export function buildApp({
   dependencies,
   clock = systemClock,
   logStream,
+  rateLimitPolicy = RATE_LIMIT_POLICY,
 }: BuildAppOptions): FastifyInstance {
   const app = Fastify({
     logger: logStream
@@ -113,7 +133,7 @@ export function buildApp({
     logController: new LogController({ disableRequestLogging: true }),
     genReqId: requestIdGenerator(config),
     requestIdHeader: false,
-    trustProxy: config.trustProxy,
+    trustProxy: trustProxySetting(config.trustProxy),
     bodyLimit: 100 * 1024,
     connectionTimeout: 10_000,
     requestTimeout: 15_000,
@@ -161,6 +181,11 @@ export function buildApp({
   void app.register(errorHandlerPlugin);
   // CSRF layer 2 (Origin / Fetch Metadata) on every state-changing request (STACK.md §11.3).
   void app.register(csrfPlugin, { appOrigin: config.appOrigin });
+  // Before every route, so the global limit applies to all of them (health checks excepted).
+  void app.register(rateLimitPlugin, {
+    ...(deps.redis.client ? { redis: deps.redis.client } : {}),
+    global: rateLimitPolicy.global,
+  });
   void app.register(underPressure, {
     maxEventLoopDelay: 1_000,
     exposeStatusRoute: false,
@@ -196,6 +221,7 @@ export function buildApp({
       cookieName: auth.cookieName,
       clearCookieOptions: auth.clearCookieOptions,
       resolveSession: (token) => auth.sessions.resolve(token),
+      writeLimits: rateLimitPolicy.userWrites,
     });
     const cookieSettings = {
       cookieName: auth.cookieName,
@@ -206,11 +232,13 @@ export function buildApp({
       prefix: '/api/v1/auth',
       service: auth.service,
       account: auth.account,
+      limits: rateLimitPolicy,
       ...cookieSettings,
     });
     void app.register(accountRoutes, {
       prefix: '/api/v1/me',
       account: auth.account,
+      limits: rateLimitPolicy,
       ...cookieSettings,
     });
   }

@@ -32,6 +32,14 @@ describe('loadConfig', () => {
     ]);
   });
 
+  it('reads a small TRUST_PROXY number as a hop count', () => {
+    expect(loadConfig({ ...validEnv, TRUST_PROXY: '2' }).trustProxy).toBe(2);
+  });
+
+  it('refuses TRUST_PROXY=true', () => {
+    expect(() => loadConfig({ ...validEnv, TRUST_PROXY: 'true' })).toThrow(ConfigError);
+  });
+
   it('reports missing variables by name', () => {
     expect(() => loadConfig({})).toThrow(ConfigError);
     try {

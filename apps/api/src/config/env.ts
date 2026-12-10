@@ -19,8 +19,14 @@ const envSchema = z.object({
   /**
    * Comma-separated IPs/CIDRs of the trusted reverse proxy. Leave unset when the API
    * is reached directly (development). Never "true": see STACK.md §7.2.
+   * A number from 1 to 3 trusts that many proxy hops instead (staging: Vercel → Render = 2), for
+   * platforms whose proxy addresses are not fixed.
    */
-  TRUST_PROXY: z.string().min(1).optional(),
+  TRUST_PROXY: z
+    .string()
+    .min(1)
+    .refine((value) => value.trim() !== 'true', 'never "true"')
+    .optional(),
   /** Serve Swagger UI at /api/docs. Defaults to true outside production. */
   ENABLE_API_DOCS: booleanString.optional(),
 
@@ -75,7 +81,8 @@ export type Config = {
   databaseUrl: string;
   dbPoolMax: number;
   redisUrl: string;
-  trustProxy: string[] | false;
+  /** Trusted proxy addresses, a trusted hop count, or false. */
+  trustProxy: string[] | number | false;
   enableApiDocs: boolean;
   /** Null when SMTP is not configured (the HTTP API can run without it). */
   email: EmailConfig | null;
@@ -92,6 +99,16 @@ export class ConfigError extends Error {
     this.name = 'ConfigError';
     this.issues = issues;
   }
+}
+
+function parseTrustProxy(value: string | undefined): string[] | number | false {
+  if (!value) return false;
+  const trimmed = value.trim();
+  if (/^[1-3]$/.test(trimmed)) return Number(trimmed);
+  return trimmed
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
 }
 
 /**
@@ -153,11 +170,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     databaseUrl: e.DATABASE_URL,
     dbPoolMax: e.DB_POOL_MAX,
     redisUrl: e.REDIS_URL,
-    trustProxy: e.TRUST_PROXY
-      ? e.TRUST_PROXY.split(',')
-          .map((s) => s.trim())
-          .filter(Boolean)
-      : false,
+    trustProxy: parseTrustProxy(e.TRUST_PROXY),
     enableApiDocs: e.ENABLE_API_DOCS ?? !isProduction,
     email,
     outboxWorkerInProcess: e.OUTBOX_WORKER_IN_PROCESS,

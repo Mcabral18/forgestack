@@ -9,6 +9,7 @@ import { createDatabase } from '../../src/infrastructure/database/client.js';
 import { cleanupExpiredAuthData, deriveCsrfToken } from '../../src/modules/auth/index.js';
 import { createOutbox } from '../../src/outbox-handlers.js';
 import { sha256 } from '../../src/shared/crypto.js';
+import { relaxedRateLimits } from '../helpers/rate-limits.js';
 
 /**
  * Phase 2 authentication flows end to end: real PostgreSQL, Redis and SMTP (Mailpit), with a
@@ -40,7 +41,12 @@ const config: Config = {
   logLevel: 'trace',
   argon2: { memoryCost: 1024, timeCost: 1, parallelism: 1, maxConcurrency: 4 },
 };
-const app: FastifyInstance = buildApp({ config, clock, logStream });
+const app: FastifyInstance = buildApp({
+  config,
+  clock,
+  logStream,
+  rateLimitPolicy: relaxedRateLimits(),
+});
 
 // The worker runs in the test process, driven explicitly with runOnce().
 const workerDb = createDatabase({ connectionString: base.databaseUrl, poolMax: 2 });
@@ -505,6 +511,7 @@ describe('production cookie', () => {
     const prodApp = buildApp({
       config: { ...config, nodeEnv: 'production', isProduction: true, logLevel: 'silent' },
       clock,
+      rateLimitPolicy: relaxedRateLimits(),
     });
     try {
       const res = await prodApp.inject({

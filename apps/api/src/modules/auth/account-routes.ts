@@ -10,6 +10,7 @@ import type { CookieSerializeOptions } from '@fastify/cookie';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
+import type { RateLimitPolicy } from '../../plugins/rate-limit.js';
 import { AppError } from '../../shared/app-error.js';
 import type { AccountService, CurrentSession } from './account-service.js';
 import { errors, requestContext } from './routes.js';
@@ -19,6 +20,7 @@ export type AccountRoutesOptions = {
   cookieName: string;
   cookieOptions: CookieSerializeOptions;
   clearCookieOptions: CookieSerializeOptions;
+  limits: RateLimitPolicy;
 };
 
 function currentSession(request: FastifyRequest): CurrentSession {
@@ -37,7 +39,7 @@ export const accountRoutes: FastifyPluginCallbackZod<AccountRoutesOptions> = (
   options,
   done,
 ) => {
-  const { account, cookieName, cookieOptions, clearCookieOptions } = options;
+  const { account, cookieName, cookieOptions, clearCookieOptions, limits } = options;
 
   app.addHook('preHandler', app.authenticate);
   app.addHook('onSend', (_request, reply, payload, next) => {
@@ -48,6 +50,7 @@ export const accountRoutes: FastifyPluginCallbackZod<AccountRoutesOptions> = (
   app.post(
     '/password',
     {
+      preHandler: app.limit(limits.passwordCheck),
       schema: {
         tags: ['account'],
         summary: 'Change the password; signs out every other session and rotates this one',

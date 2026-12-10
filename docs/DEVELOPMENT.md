@@ -37,7 +37,7 @@
 | Monorepo, tooling, lint/format/typecheck                                                                        | ✅                                 |
 | API skeleton: config, logging, error envelope, health, graceful shutdown, `GET /api/v1/meta`                    | ✅                                 |
 | Database: least-privilege roles, first migration (`app.users`)                                                  | ✅                                 |
-| Redis client (no caching or rate limiting yet)                                                                  | ✅                                 |
+| Redis client; rate-limit counters (no caching yet)                                                              | ✅                                 |
 | Web skeleton: router, TanStack Query, API client, `/status` page                                                | ✅                                 |
 | CI (GitHub Actions), API Docker image, staging auto-deploy                                                      | ✅                                 |
 | Auth foundations (Phase 2a): auth tables, Argon2id hasher, outbox worker + email, audit log                     | ✅                                 |
@@ -45,7 +45,8 @@
 | Auth API part 2 (Phase 2c): password reset, password change, step-up, sessions list/revoke, daily cleanup       | ✅                                 |
 | Auth pages (Phase 2d): login, register, verify email, forgot/reset password, account + sessions, route guard    | ✅                                 |
 | Staging email (Phase 2e): Resend SMTP, outbox worker inside the API on Render                                   | ✅                                 |
-| CSRF enforcement (Phase 3a): Origin / Fetch Metadata on writes, token on authenticated writes                   | 🟡 in review                       |
+| CSRF enforcement (Phase 3a): Origin / Fetch Metadata on writes, token on authenticated writes                   | ✅                                 |
+| Rate limiting (Phase 3b): global per IP, auth routes per IP / account / user, fail-closed on Redis errors       | 🟡 in review                       |
 | Password reset/change, session management, auth pages, authorization, business features, caching, OpenTelemetry | 📋 Not yet ([ROADMAP](ROADMAP.md)) |
 
 Live staging: web <https://forgestack-gilt.vercel.app> · API <https://forgestack-api.onrender.com>.
@@ -192,7 +193,7 @@ Validated at startup by `apps/api/src/config/env.ts`. A missing or invalid varia
 | `DATABASE_URL`                                                  | **yes**                 | —                                    | app role on local Docker                 | app role on Neon (Render dashboard)                     | 🔒     |
 | `DB_POOL_MAX`                                                   | no                      | `10`                                 | `10`                                     | `5` (render.yaml)                                       | no     |
 | `REDIS_URL`                                                     | **yes**                 | —                                    | `redis://forgestack:…@127.0.0.1:6379/0`  | Upstash `rediss://…` (Render dashboard)                 | 🔒     |
-| `TRUST_PROXY`                                                   | no                      | unset (= false)                      | unset                                    | unset (needed from Phase 3 for rate limiting)           | no     |
+| `TRUST_PROXY`                                                   | no                      | unset (= false)                      | unset                                    | `2` (render.yaml): Vercel + Render proxy hops           | no     |
 | `ENABLE_API_DOCS`                                               | no                      | `true` unless production             | unset                                    | `false` (render.yaml)                                   | no     |
 | `MIGRATOR_DATABASE_URL`                                         | for migrations only     | —                                    | migrator role on local Docker            | GitHub secret, environment `staging`                    | 🔒     |
 | `SMTP_HOST`                                                     | for email               | unset (email off)                    | `127.0.0.1` (Mailpit)                    | `smtp.resend.com` (render.yaml)                         | no     |
@@ -335,7 +336,9 @@ Endpoints under `/api/v1/me` (session required, always scoped to the caller):
 - **Server options:** `bodyLimit 100 KiB`, `connectionTimeout 10 s`, `requestTimeout 15 s`, `keepAliveTimeout 72 s`, `maxParamLength 100`, `return503OnClosing`. Only JSON bodies are parsed: `text/plain`, form-urlencoded and multipart are rejected (415).
 - **Validation and serialization:** `fastify-type-provider-zod` (Zod 4). Every route declares a response schema: it strips unknown fields.
 - **Errors:** throw `AppError(code, status, safeMessage)`. `plugins/error-handler.ts` maps everything to `{ success: false, error: { code, message, requestId, details? } }`. Unknown errors become a generic 500. Stack traces are logged, never returned. Error codes are a closed enum in `@forgestack/shared`.
-- **Request ids:** `x-request-id` is generated per request (accepted from the client only when `TRUST_PROXY` is configured), echoed in the response header and in error bodies.
+- **Request ids:** `x-request-id` is generated per request (accepted from the client only when `TRUST_PROXY` lists proxy addresses, not with a hop count), echoed in the response header and in error bodies.
+- **Client IP:** `TRUST_PROXY` is either a list of proxy addresses/CIDRs or a hop count `1`–`3` (`true` is refused). Unset, `request.ip` is the socket address and `X-Forwarded-For` is ignored.
+- **Rate limiting:** `plugins/rate-limit.ts` registers `@fastify/rate-limit` (Redis store, keys `rl:*`) with a global per-IP limit (fails open, health checks exempt) and decorates `app.limit(rules)`, a preHandler that applies several rules in order (by IP, `sha256(email)` or user id). Rules marked `failClosed` answer `503` when Redis fails. The policy is `RATE_LIMIT_POLICY` ([SECURITY.md](SECURITY.md#rate-limiting-policy)); `buildApp({ rateLimitPolicy })` lets tests raise it (`test/helpers/rate-limits.ts`). Every Redis call counts against the Upstash free quota (500K commands/month): about 1 per request, plus 1 per auth rule.
 - **Logging:** Pino JSON with redaction (`infrastructure/logging/logger.ts`). **One line per request** (method, route pattern, status, duration), never the raw URL or bodies. `pino-pretty` only when `NODE_ENV=development`.
 - **Health:** `/health/live` (no dependency checks; Render's health check) and `/health/ready` (Postgres + Redis ping with a 500 ms timeout each, under-pressure state, shutdown flag). Not under `/api/v1`.
 - **Load shedding:** `@fastify/under-pressure` returns 503 when event-loop delay exceeds 1 s.
