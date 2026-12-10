@@ -511,7 +511,7 @@ Summary here. Threat analysis and full controls are in [docs/SECURITY.md](docs/S
 
 1. `SameSite=Lax` cookie.
 2. **Fetch Metadata / Origin check** on every state-changing method (`POST/PUT/PATCH/DELETE`): reject unless `Sec-Fetch-Site` is `same-origin` (or absent, which happens in older browsers and non-browser clients) **and** `Origin` (when present) exactly matches the configured app origin.
-3. **Synchronizer token:** a per-session random CSRF token (hash stored with the session), delivered by `GET /api/v1/auth/session` and sent as `X-CSRF-Token`. It is compared with `crypto.timingSafeEqual` on hashes. Pre-session endpoints (login, register, reset) rely on (1) + (2) plus mandatory `Content-Type: application/json`, which forces a CORS preflight that the server never approves cross-origin.
+3. **Synchronizer token:** a per-session CSRF token, derived from the session token with HMAC-SHA256 so it can be returned again after a page reload without being stored in plaintext (only its hash is stored with the session), delivered by `GET /api/v1/auth/session` and sent as `X-CSRF-Token`. It is compared with `crypto.timingSafeEqual` on hashes. Pre-session endpoints (login, register, reset) rely on (1) + (2) plus mandatory `Content-Type: application/json`, which forces a CORS preflight that the server never approves cross-origin.
 4. `GET` handlers never change state.
 
 ### 11.4 Password policy (ASVS-aligned)
@@ -564,20 +564,20 @@ Full conventions are summarized here. Each module's routes must follow them.
 
 ### 12.3 Status codes and error codes
 
-| HTTP            | `error.code` examples                                | When                                                                                  |
-| --------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| 200 / 201 / 204 | —                                                    | OK / Created (+ `Location`) / No content                                              |
-| 400             | `VALIDATION_FAILED`, `INVALID_CURSOR`, `BAD_REQUEST` | Schema or semantic validation; `BAD_REQUEST` for malformed bodies (e.g. invalid JSON) |
-| 401             | `UNAUTHENTICATED`, `SESSION_EXPIRED`                 | Missing or invalid session                                                            |
-| 403             | `FORBIDDEN`, `CSRF_INVALID`, `REAUTH_REQUIRED`       | Authenticated but not allowed on a resource the caller **may know exists**            |
-| 404             | `RESOURCE_NOT_FOUND`                                 | Not found **or** not visible to the caller (prevents IDOR existence probing)          |
-| 409             | `CONFLICT`, `VERSION_CONFLICT`                       | Uniqueness or optimistic-concurrency conflicts                                        |
-| 413             | `PAYLOAD_TOO_LARGE`                                  | Body limit                                                                            |
-| 415             | `UNSUPPORTED_MEDIA_TYPE`                             | Non-JSON body                                                                         |
-| 422             | `BUSINESS_RULE_VIOLATION`                            | Valid shape, invalid domain state                                                     |
-| 429             | `RATE_LIMITED` (+ `Retry-After`)                     | Rate limiting                                                                         |
-| 500             | `INTERNAL_ERROR`                                     | Unexpected. Generic message, details only in logs.                                    |
-| 503             | `SERVICE_UNAVAILABLE`                                | Overload (under-pressure), shutdown, dependency outage                                |
+| HTTP            | `error.code` examples                                                 | When                                                                                                                                              |
+| --------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 200 / 201 / 204 | —                                                                     | OK / Created (+ `Location`) / No content                                                                                                          |
+| 400             | `VALIDATION_FAILED`, `INVALID_CURSOR`, `INVALID_TOKEN`, `BAD_REQUEST` | Schema or semantic validation; `INVALID_TOKEN` for an invalid, used or expired email link; `BAD_REQUEST` for malformed bodies (e.g. invalid JSON) |
+| 401             | `UNAUTHENTICATED`, `SESSION_EXPIRED`, `INVALID_CREDENTIALS`           | Missing or invalid session; wrong email or password (one code for both)                                                                           |
+| 403             | `FORBIDDEN`, `CSRF_INVALID`, `REAUTH_REQUIRED`, `EMAIL_NOT_VERIFIED`  | Authenticated but not allowed on a resource the caller **may know exists**; `EMAIL_NOT_VERIFIED` only after a correct password                    |
+| 404             | `RESOURCE_NOT_FOUND`                                                  | Not found **or** not visible to the caller (prevents IDOR existence probing)                                                                      |
+| 409             | `CONFLICT`, `VERSION_CONFLICT`                                        | Uniqueness or optimistic-concurrency conflicts                                                                                                    |
+| 413             | `PAYLOAD_TOO_LARGE`                                                   | Body limit                                                                                                                                        |
+| 415             | `UNSUPPORTED_MEDIA_TYPE`                                              | Non-JSON body                                                                                                                                     |
+| 422             | `BUSINESS_RULE_VIOLATION`                                             | Valid shape, invalid domain state                                                                                                                 |
+| 429             | `RATE_LIMITED` (+ `Retry-After`)                                      | Rate limiting                                                                                                                                     |
+| 500             | `INTERNAL_ERROR`                                                      | Unexpected. Generic message, details only in logs.                                                                                                |
+| 503             | `SERVICE_UNAVAILABLE`                                                 | Overload (under-pressure), shutdown, dependency outage                                                                                            |
 
 Error codes are a closed enum in `@forgestack/shared/errors`. Stack traces, SQL, driver error text and internal IDs are **never** returned.
 
@@ -728,17 +728,17 @@ All developers and AI agents **must**:
 
 ## 20. Implementation status tracker
 
-| Area                                                   | Status                                                                                              |
-| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
-| Documentation baseline (this file + `docs/*`)          | ✅ Implemented (2026-12-09)                                                                         |
-| Monorepo, tooling, Docker dev env (Phase 1)            | 🟡 In progress: CI green; awaiting the owner's local Docker run (clean clone + `docker compose ps`) |
-| Staging environment (Vercel + Render + Neon + Upstash) | ✅ Implemented (2026-12-10), see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)                           |
-| Authentication (Phase 2)                               | 🟡 In progress: 2a foundations (tables, Argon2id, outbox + email, audit) in review; 2b–2d pending   |
-| Security hardening (Phase 3)                           | 📋 Proposed                                                                                         |
-| Projects, tasks, RBAC (Phase 4)                        | 📋 Proposed                                                                                         |
-| Caching and query optimization (Phase 5)               | 📋 Proposed                                                                                         |
-| Quality: tests, load tests, observability (Phase 6)    | 📋 Proposed                                                                                         |
-| Production readiness (Phase 7)                         | 📋 Proposed                                                                                         |
-| MFA (Phase 8, optional)                                | 📋 Proposed                                                                                         |
+| Area                                                   | Status                                                                                               |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| Documentation baseline (this file + `docs/*`)          | ✅ Implemented (2026-12-09)                                                                          |
+| Monorepo, tooling, Docker dev env (Phase 1)            | 🟡 In progress: CI green; awaiting the owner's local Docker run (clean clone + `docker compose ps`)  |
+| Staging environment (Vercel + Render + Neon + Upstash) | ✅ Implemented (2026-12-10), see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)                            |
+| Authentication (Phase 2)                               | 🟡 In progress: 2a ✅ merged; 2b (register, verify, login, logout, session) in review; 2c–2e pending |
+| Security hardening (Phase 3)                           | 📋 Proposed                                                                                          |
+| Projects, tasks, RBAC (Phase 4)                        | 📋 Proposed                                                                                          |
+| Caching and query optimization (Phase 5)               | 📋 Proposed                                                                                          |
+| Quality: tests, load tests, observability (Phase 6)    | 📋 Proposed                                                                                          |
+| Production readiness (Phase 7)                         | 📋 Proposed                                                                                          |
+| MFA (Phase 8, optional)                                | 📋 Proposed                                                                                          |
 
 Phase details and acceptance criteria: [docs/ROADMAP.md](docs/ROADMAP.md).

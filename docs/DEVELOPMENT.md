@@ -20,27 +20,29 @@
 8. [Redis](#redis)
 9. [Email and the outbox worker](#email-and-the-outbox-worker)
 10. [Passwords and the audit log](#passwords-and-the-audit-log)
-11. [API internals](#api-internals)
-12. [Web internals](#web-internals)
-13. [Testing](#testing)
-14. [CI/CD](#cicd)
-15. [Everyday workflows](#everyday-workflows)
-16. [Troubleshooting](#troubleshooting)
+11. [Authentication (Phase 2b)](#authentication-phase-2b)
+12. [API internals](#api-internals)
+13. [Web internals](#web-internals)
+14. [Testing](#testing)
+15. [CI/CD](#cicd)
+16. [Everyday workflows](#everyday-workflows)
+17. [Troubleshooting](#troubleshooting)
 
 ---
 
 ## What exists today
 
-| Area                                                                                         | State                              |
-| -------------------------------------------------------------------------------------------- | ---------------------------------- |
-| Monorepo, tooling, lint/format/typecheck                                                     | ✅                                 |
-| API skeleton: config, logging, error envelope, health, graceful shutdown, `GET /api/v1/meta` | ✅                                 |
-| Database: least-privilege roles, first migration (`app.users`)                               | ✅                                 |
-| Redis client (no caching or rate limiting yet)                                               | ✅                                 |
-| Web skeleton: router, TanStack Query, API client, `/status` page                             | ✅                                 |
-| CI (GitHub Actions), API Docker image, staging auto-deploy                                   | ✅                                 |
-| Auth foundations (Phase 2a): auth tables, Argon2id hasher, outbox worker + email, audit log  | ✅ (no auth endpoints yet)         |
-| Auth endpoints and pages, authorization, business features, caching, OpenTelemetry           | 📋 Not yet ([ROADMAP](ROADMAP.md)) |
+| Area                                                                                                            | State                              |
+| --------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| Monorepo, tooling, lint/format/typecheck                                                                        | ✅                                 |
+| API skeleton: config, logging, error envelope, health, graceful shutdown, `GET /api/v1/meta`                    | ✅                                 |
+| Database: least-privilege roles, first migration (`app.users`)                                                  | ✅                                 |
+| Redis client (no caching or rate limiting yet)                                                                  | ✅                                 |
+| Web skeleton: router, TanStack Query, API client, `/status` page                                                | ✅                                 |
+| CI (GitHub Actions), API Docker image, staging auto-deploy                                                      | ✅                                 |
+| Auth foundations (Phase 2a): auth tables, Argon2id hasher, outbox worker + email, audit log                     | ✅                                 |
+| Auth API part 1 (Phase 2b): register, verify email, login, logout, session + CSRF token                         | ✅                                 |
+| Password reset/change, session management, auth pages, authorization, business features, caching, OpenTelemetry | 📋 Not yet ([ROADMAP](ROADMAP.md)) |
 
 Live staging: web <https://forgestack-gilt.vercel.app> · API <https://forgestack-api.onrender.com>.
 
@@ -65,7 +67,8 @@ Only files that exist today. Target folders are listed in [STACK.md §6](../STAC
 │   │   │   ├── plugins/                  error-handler, request-context (ids + logging), health
 │   │   │   ├── modules/system/           GET /api/v1/meta
 │   │   │   ├── modules/audit/            recordAuditEvent() (append-only audit_logs)
-│   │   │   ├── modules/auth/             password hasher + policy (endpoints arrive in Phase 2b)
+│   │   │   ├── modules/auth/             /api/v1/auth/*: service, sessions (Redis cache), cookies, emails, password
+│   │   │   ├── modules/users/            users table access (used by auth)
 │   │   │   ├── shared/                   AppError, crypto (tokens, sha256), semaphore
 │   │   │   └── infrastructure/
 │   │   │       ├── database/             pg Pool + Drizzle, schema/, migrations/, migrate.ts
@@ -262,7 +265,7 @@ Connection strings for managed databases use `sslmode=verify-full`.
 - **Options** (`infrastructure/redis/client.ts`): `commandTimeout 200 ms`, `maxRetriesPerRequest 1`, **offline queue disabled**, so a slow or absent Redis fails fast instead of stalling requests. The health ping waits for the `ready` state within the readiness deadline.
 - **Local ACL:** the default user is disabled. User `forgestack` has `+@all -@dangerous` plus `INFO`, `CLIENT SETNAME/SETINFO`. `FLUSHALL`, `CONFIG` and `KEYS` return `NOPERM` (integration-tested). `maxmemory-policy volatile-lru`.
 - **Staging (Upstash):** TLS, eviction **off**. The default user has full rights: a documented deviation for staging only.
-- No data is cached yet. The caching rules are in STACK.md §10.
+- Cached today: sessions only (`sess:{sha256(token)}`, TTL ≤ 60 s, see [Authentication](#authentication-phase-2b)). The caching rules are in STACK.md §10.
 
 ---
 
@@ -284,6 +287,26 @@ Emails are never sent during an HTTP request. A request writes an **outbox job**
 - **Policy:** 12–128 characters (Unicode code points) and not in a bundled list of 10 000 common long passwords (`common-passwords.ts`, generated from SecLists by `scripts/generate-common-passwords.ts`). No composition rules.
 - **Benchmark:** `pnpm --filter @forgestack/api bench:argon2`.
 - **Audit:** `recordAuditEvent(tx, { action, actorId, … })` from `modules/audit`. Actions are a closed list; metadata keys that look like secrets (`password`, `token`, `hash`, `csrf`, …) are refused. The table is append-only for the app role.
+
+## Authentication (Phase 2b)
+
+Endpoints under `/api/v1/auth` (OpenAPI at `/api/docs` in development):
+
+| Endpoint                    | Does                                                      | Notes                                                                                                                      |
+| --------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `POST /register`            | Creates the account and queues the verification email     | Always `202` with the same body; existing owners get an email instead                                                      |
+| `POST /verify-email`        | Consumes the token from the email link                    | `400 INVALID_TOKEN` if used, superseded or older than 24 h                                                                 |
+| `POST /verify-email/resend` | Queues a new link (unverified accounts only)              | Always `202`                                                                                                               |
+| `POST /login`               | Verifies the password, creates a session, sets the cookie | `401 INVALID_CREDENTIALS` for unknown email **and** wrong password; `403 EMAIL_NOT_VERIFIED` only after a correct password |
+| `POST /logout`              | Deletes the session, clears the cookie                    | `204`, idempotent                                                                                                          |
+| `GET /session`              | Current user + CSRF token                                 | `401` without a valid session                                                                                              |
+
+- **Session cookie:** `fs_sid` in development, `__Host-fs_sid` + `Secure` in production; `HttpOnly`, `SameSite=Lax`, `Path=/`. The database stores only `sha256(token)`.
+- **Lookup:** `authenticate` (`plugins/authenticate.ts`) resolves the cookie through the Redis cache (`sess:{hash}`, TTL ≤ 60 s) and falls back to PostgreSQL. Expired sessions are deleted and answer `401 SESSION_EXPIRED`.
+- **Expiry:** 24 h idle (sliding, `last_seen_at` written at most every 5 min), 30 days absolute.
+- **CSRF token:** HMAC of the session token; returned by login and `GET /session`. Enforcement arrives in Phase 3.
+- **Clock:** expiry logic reads an injectable clock (`buildApp({ clock })`), which the integration tests move forward.
+- **Try it locally:** register at `POST /api/v1/auth/register` (Swagger UI), open the email in Mailpit (`:8025`), copy the token after `#token=`, then `POST /verify-email` and `POST /login`.
 
 ## API internals
 

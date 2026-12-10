@@ -1,3 +1,4 @@
+import cookie from '@fastify/cookie';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
 import underPressure from '@fastify/under-pressure';
@@ -10,15 +11,19 @@ import {
 } from 'fastify-type-provider-zod';
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
+import type { DestinationStream } from 'pino';
 import type { Config } from './config/env.js';
 import { createDatabase, type Database } from './infrastructure/database/client.js';
-import { buildLoggerOptions } from './infrastructure/logging/logger.js';
+import { buildLoggerOptions, REDACT_PATHS } from './infrastructure/logging/logger.js';
 import { createRedis, type RedisConnection } from './infrastructure/redis/client.js';
+import { authRoutes, createAuth } from './modules/auth/index.js';
 import { systemRoutes } from './modules/system/index.js';
 import { createOutbox, type RunningOutbox } from './outbox-handlers.js';
+import { authenticatePlugin } from './plugins/authenticate.js';
 import { errorHandlerPlugin } from './plugins/error-handler.js';
 import { healthPlugin } from './plugins/health.js';
 import { requestContextPlugin } from './plugins/request-context.js';
+import { systemClock, type Clock } from './shared/clock.js';
 
 /** Minimal surface of a dependency the app owns: health-checkable and closable. */
 type Dependency = {
@@ -35,6 +40,10 @@ export type BuildAppOptions = {
   config: Config;
   /** Injected in tests. When omitted, real PostgreSQL and Redis clients are created. */
   dependencies?: AppDependencies;
+  /** Time source for expiry rules. Tests pass a controllable clock. */
+  clock?: Clock;
+  /** Tests capture log output here (e.g. to prove that secrets are never logged). */
+  logStream?: DestinationStream;
 };
 
 const REQUEST_ID_PATTERN = /^[A-Za-z0-9-]{8,64}$/;
@@ -66,13 +75,14 @@ function createInProcessOutbox(
   app: FastifyInstance,
   config: Config,
   deps: AppDependencies,
+  clock: Clock,
 ): RunningOutbox {
   const { db } = deps.database;
   if (!db || !config.email) {
     throw new Error('OUTBOX_WORKER_IN_PROCESS needs a real database and SMTP configuration');
   }
   const logger = app.log.child({ process: 'outbox-worker' });
-  const outbox = createOutbox({ db, config, email: config.email, logger });
+  const outbox = createOutbox({ db, config, email: config.email, logger, clock });
   app.addHook('onReady', (done) => {
     outbox.worker.start();
     done();
@@ -84,9 +94,20 @@ function createInProcessOutbox(
  * Builds a fully configured Fastify instance WITHOUT listening, so tests can use `app.inject()`.
  * The app owns its dependencies and closes them in `onClose`.
  */
-export function buildApp({ config, dependencies }: BuildAppOptions): FastifyInstance {
+export function buildApp({
+  config,
+  dependencies,
+  clock = systemClock,
+  logStream,
+}: BuildAppOptions): FastifyInstance {
   const app = Fastify({
-    logger: buildLoggerOptions(config),
+    logger: logStream
+      ? {
+          level: config.logLevel,
+          redact: { paths: REDACT_PATHS, censor: '[REDACTED]' },
+          stream: logStream,
+        }
+      : buildLoggerOptions(config),
     // One log line per request is written by the request-context plugin.
     logController: new LogController({ disableRequestLogging: true }),
     genReqId: requestIdGenerator(config),
@@ -125,7 +146,9 @@ export function buildApp({ config, dependencies }: BuildAppOptions): FastifyInst
 
   // Staging only: run the outbox worker inside this process (docs/adr/0001).
   const inProcessOutbox =
-    config.outboxWorkerInProcess && config.email ? createInProcessOutbox(app, config, deps) : null;
+    config.outboxWorkerInProcess && config.email
+      ? createInProcessOutbox(app, config, deps, clock)
+      : null;
 
   app.addHook('onClose', async () => {
     // The worker uses the database: stop it (and let its batch finish) before closing the pool.
@@ -159,6 +182,26 @@ export function buildApp({ config, dependencies }: BuildAppOptions): FastifyInst
   });
 
   void app.register(systemRoutes, { prefix: '/api/v1' });
+
+  // Authentication needs the real database and Redis. Unit tests that inject fakes skip it.
+  const { db } = deps.database;
+  const redisClient = deps.redis.client;
+  if (db && redisClient) {
+    const auth = createAuth({ db, redis: redisClient, config, clock, logger: app.log });
+    void app.register(cookie);
+    void app.register(authenticatePlugin, {
+      cookieName: auth.cookieName,
+      clearCookieOptions: auth.clearCookieOptions,
+      resolveSession: (token) => auth.sessions.resolve(token),
+    });
+    void app.register(authRoutes, {
+      prefix: '/api/v1/auth',
+      service: auth.service,
+      cookieName: auth.cookieName,
+      cookieOptions: auth.cookieOptions,
+      clearCookieOptions: auth.clearCookieOptions,
+    });
+  }
 
   return app;
 }
