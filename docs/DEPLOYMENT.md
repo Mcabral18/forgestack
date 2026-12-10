@@ -1,10 +1,10 @@
 # ForgeStack: Staging deployment (free tier)
 
-|                   |                                                                                              |
-| ----------------- | -------------------------------------------------------------------------------------------- |
-| **Status**        | 🟡 Configuration in the repo. Accounts and services are created manually once (steps below). |
-| **Last reviewed** | 2026-12-09                                                                                   |
-| **Parent**        | [STACK.md §19](../STACK.md#19-deployment-strategy)                                           |
+|                   |                                                                                                                |
+| ----------------- | -------------------------------------------------------------------------------------------------------------- |
+| **Status**        | ✅ Live since 2026-12-10: web <https://forgestack-gilt.vercel.app>, API <https://forgestack-api.onrender.com>. |
+| **Last reviewed** | 2026-12-09                                                                                                     |
+| **Parent**        | [STACK.md §19](../STACK.md#19-deployment-strategy)                                                             |
 
 This environment is **staging**: free tiers, no SLA, and no real user data until Phase 3 (security hardening) is done. Production readiness remains [Phase 7](ROADMAP.md#phase-7--production-readiness).
 
@@ -73,6 +73,8 @@ Do the steps in order. Values marked 🔒 are secrets: paste them only into the 
 
 ### 3. Render (API)
 
+> ✅ **Done 2026-12-10:** Blueprint applied, service `forgestack-api` (Frankfurt, free) at `https://forgestack-api.onrender.com`, with `APP_ORIGIN=https://forgestack-gilt.vercel.app`.
+
 1. At <https://dashboard.render.com> choose **New → Blueprint**, connect the GitHub repo `forgestack`, and select branch `main`. Render reads [`render.yaml`](../render.yaml).
 2. When prompted, set:
    - `APP_ORIGIN = https://<your-vercel-project>.vercel.app` (update it after step 5 if the name differs)
@@ -81,6 +83,8 @@ Do the steps in order. Values marked 🔒 are secrets: paste them only into the 
 4. **Settings → Deploy Hook**: copy 🔒 `RENDER_DEPLOY_HOOK_URL`.
 
 ### 4. GitHub (deploy secrets)
+
+> ✅ **Done 2026-12-10:** `MIGRATOR_DATABASE_URL` and `RENDER_DEPLOY_HOOK_URL` set in environment `staging`.
 
 Create the `staging` environment and its secrets. `gh` prompts for each value, so nothing is echoed or stored in shell history:
 
@@ -91,6 +95,8 @@ gh secret set RENDER_DEPLOY_HOOK_URL --env staging
 ```
 
 ### 5. Vercel (web)
+
+> ✅ **Done 2026-12-10:** project deployed at `https://forgestack-gilt.vercel.app` (Root Directory `apps/web`, no environment variables: the frontend must never hold secrets). `forgestack.vercel.app` was already taken by another owner.
 
 1. At <https://vercel.com/new>, import the GitHub repo `forgestack`.
 2. **Root Directory:** `apps/web`. The framework (Vite) and the commands come from `vercel.json`.
@@ -107,12 +113,17 @@ gh secret set RENDER_DEPLOY_HOOK_URL --env staging
 
 ## Verification checklist
 
-- [ ] `https://<vercel-url>/status` shows `forgestack-api` / `v1`.
-- [ ] `https://<vercel-url>/api/v1/meta` returns the success envelope (proxied by Vercel).
-- [ ] `https://<vercel-url>/api/docs` returns 404 (docs are disabled in production).
-- [ ] Response headers on `/` include the CSP and `X-Frame-Options: DENY`.
+- [x] `https://<vercel-url>/status` shows `forgestack-api` / `v1`.
+- [x] `https://<vercel-url>/api/v1/meta` returns the success envelope (proxied by Vercel).
+- [x] `https://<vercel-url>/api/docs` returns 404 (docs are disabled in production).
+- [x] Response headers on `/` include the CSP and `X-Frame-Options: DENY`.
 - [ ] A push to `main` runs CI, then **Deploy (staging)**: migrations, then the Render deploy.
-- [ ] In the Neon SQL editor, `SELECT * FROM drizzle.__drizzle_migrations` lists the applied migrations.
+- [x] In the Neon SQL editor, `SELECT * FROM drizzle.__drizzle_migrations` lists the applied migrations.
+
+## Observed behaviour (2026-12-10)
+
+- **Neon cold start:** after 5 min idle the Neon compute suspends. The first `/health/ready` checks then report `database: down` because waking takes longer than the 500 ms readiness timeout. They turn `up` within seconds. Readiness is not used by Render (it probes `/health/live`), so this does not cause restarts. Afterwards readiness answered in about 120 ms end to end.
+- **Render cold start:** the first request after 15 min idle can take about 1 min.
 
 ## Rollback
 
