@@ -19,7 +19,7 @@ const envSchema = z.object({
   /**
    * Comma-separated IPs/CIDRs of the trusted reverse proxy. Leave unset when the API
    * is reached directly (development). Never "true": see STACK.md §7.2.
-   * A number from 1 to 3 trusts that many proxy hops instead (staging: Vercel → Render = 2), for
+   * A number from 1 to 3 trusts that many proxy hops instead (staging: Vercel → Cloudflare → Render = 3), for
    * platforms whose proxy addresses are not fixed.
    */
   TRUST_PROXY: z
