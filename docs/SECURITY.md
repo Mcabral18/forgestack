@@ -97,7 +97,9 @@ Method: STRIDE over the data-flow diagram in [ARCHITECTURE.md](ARCHITECTURE.md#s
 | `POST /api/v1/auth/verify-email/resend`    | none                     | Rate limited. Enumeration-safe.                                                |
 | `POST /api/v1/auth/password-reset/request` | none                     | Rate limited. Enumeration-safe.                                                |
 | `POST /api/v1/auth/password-reset/confirm` | none                     | Token single-use, 30 min                                                       |
+| `POST /api/v1/auth/reauthenticate`         | session                  | Step-up: re-enter the password. Opens a 10 min window on this session          |
 | `POST /api/v1/me/password`                 | session + step-up        | Rotates session, revokes others                                                |
+| `GET/DELETE /api/v1/me/sessions[/:id]`     | session (+ step-up)      | Own sessions only. Revoking _other_ sessions needs step-up. Foreign id → 404   |
 | `/api/v1/me/**`                            | session                  | Own profile and sessions only                                                  |
 | `/api/v1/projects/**`, `/api/v1/tasks/**`  | session                  | Membership-scoped                                                              |
 | `/api/v1/notifications/**`                 | session                  | Owner-scoped                                                                   |
@@ -215,15 +217,15 @@ Flows and diagrams: [ARCHITECTURE.md → Authentication flow](ARCHITECTURE.md#au
 
 ### Token handling (verification, reset)
 
-| Property     | Email verification                                                                                                                                                                                               | Password reset                                                     |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| Entropy      | 32 random bytes                                                                                                                                                                                                  | 32 random bytes                                                    |
-| Storage      | `sha256(token)`                                                                                                                                                                                                  | `sha256(token)`                                                    |
-| Lifetime     | 24 h                                                                                                                                                                                                             | 30 min                                                             |
-| Single use   | `used_at` set atomically in a conditional `UPDATE … RETURNING`                                                                                                                                                   | same                                                               |
-| Supersession | New request invalidates previous unused tokens                                                                                                                                                                   | same                                                               |
-| Side effects | Sets `email_verified_at`                                                                                                                                                                                         | Sets password, **revokes all sessions**, audit, notification email |
-| Created by   | The outbox worker, when it sends the email. The plaintext token exists only in worker memory and in the email, never in the database or the outbox ([ADR 0002](adr/0002-email-tokens-created-by-the-worker.md)). | same                                                               |
+| Property     | Email verification                                                                                                                                                                                               | Password reset                                                                         |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Entropy      | 32 random bytes                                                                                                                                                                                                  | 32 random bytes                                                                        |
+| Storage      | `sha256(token)`                                                                                                                                                                                                  | `sha256(token)`                                                                        |
+| Lifetime     | 24 h                                                                                                                                                                                                             | 30 min                                                                                 |
+| Single use   | `used_at` set atomically in a conditional `UPDATE … RETURNING`                                                                                                                                                   | same                                                                                   |
+| Supersession | New request invalidates previous unused tokens                                                                                                                                                                   | same                                                                                   |
+| Side effects | Sets `email_verified_at`                                                                                                                                                                                         | Sets password, **revokes all sessions**, confirms the email, audit, notification email |
+| Created by   | The outbox worker, when it sends the email. The plaintext token exists only in worker memory and in the email, never in the database or the outbox ([ADR 0002](adr/0002-email-tokens-created-by-the-worker.md)). | same                                                                                   |
 
 ### Email change (Phase 4+)
 
@@ -391,7 +393,7 @@ Rules:
 - IP addresses are personal data: retain access logs for at most 30 days and audit logs for 1 year (provisional).
 - A unit test asserts that redaction works for each path.
 
-Audit events (minimum): `auth.register`, `auth.login.success`, `auth.login.failure` (without password), `auth.logout`, `auth.password.reset.request`, `auth.password.reset.complete`, `auth.password.change`, `auth.session.revoke`, `auth.email.verify`, `project.create|update|archive|delete`, `project.member.add|role_change|remove`, `task.delete`, `admin.*`.
+Audit events (minimum): `auth.register`, `auth.login.success`, `auth.login.failure` (without password), `auth.logout`, `auth.password.reset.request`, `auth.password.reset.complete`, `auth.password.change`, `auth.session.revoke`, `auth.reauthenticate`, `auth.reauthenticate.failure`, `auth.email.verify`, `project.create|update|archive|delete`, `project.member.add|role_change|remove`, `task.delete`, `admin.*`.
 
 ---
 

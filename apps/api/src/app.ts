@@ -16,7 +16,7 @@ import type { Config } from './config/env.js';
 import { createDatabase, type Database } from './infrastructure/database/client.js';
 import { buildLoggerOptions, REDACT_PATHS } from './infrastructure/logging/logger.js';
 import { createRedis, type RedisConnection } from './infrastructure/redis/client.js';
-import { authRoutes, createAuth } from './modules/auth/index.js';
+import { accountRoutes, authRoutes, createAuth } from './modules/auth/index.js';
 import { systemRoutes } from './modules/system/index.js';
 import { createOutbox, type RunningOutbox } from './outbox-handlers.js';
 import { authenticatePlugin } from './plugins/authenticate.js';
@@ -84,7 +84,7 @@ function createInProcessOutbox(
   const logger = app.log.child({ process: 'outbox-worker' });
   const outbox = createOutbox({ db, config, email: config.email, logger, clock });
   app.addHook('onReady', (done) => {
-    outbox.worker.start();
+    outbox.start();
     done();
   });
   return outbox;
@@ -194,12 +194,21 @@ export function buildApp({
       clearCookieOptions: auth.clearCookieOptions,
       resolveSession: (token) => auth.sessions.resolve(token),
     });
-    void app.register(authRoutes, {
-      prefix: '/api/v1/auth',
-      service: auth.service,
+    const cookieSettings = {
       cookieName: auth.cookieName,
       cookieOptions: auth.cookieOptions,
       clearCookieOptions: auth.clearCookieOptions,
+    };
+    void app.register(authRoutes, {
+      prefix: '/api/v1/auth',
+      service: auth.service,
+      account: auth.account,
+      ...cookieSettings,
+    });
+    void app.register(accountRoutes, {
+      prefix: '/api/v1/me',
+      account: auth.account,
+      ...cookieSettings,
     });
   }
 

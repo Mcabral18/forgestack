@@ -16,7 +16,7 @@ export type EmailTransport = {
 };
 
 /**
- * SMTP transport (Mailpit in development, Brevo in staging). Security settings:
+ * SMTP transport (Mailpit in development, Resend in staging). Security settings:
  * - STARTTLS is mandatory when `requireTls` is set (always in production);
  * - TLS 1.2+ with certificate validation;
  * - file and URL access disabled, so message content can never make Nodemailer read local files

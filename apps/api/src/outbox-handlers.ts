@@ -12,8 +12,13 @@ import {
   type OutboxWorker,
   type OutboxWorkerOptions,
 } from './infrastructure/outbox/index.js';
-import { createAuthEmailHandlers } from './modules/auth/index.js';
+import {
+  AUTH_CLEANUP_INTERVAL_MS,
+  cleanupExpiredAuthData,
+  createAuthEmailHandlers,
+} from './modules/auth/index.js';
 import { systemClock, type Clock } from './shared/clock.js';
+import { createPeriodicTask, type PeriodicTask } from './shared/periodic-task.js';
 
 /**
  * Composition root for outbox job handlers: the one place that maps job types to code.
@@ -42,11 +47,15 @@ export function buildOutboxHandlers(deps: {
 export type RunningOutbox = {
   worker: OutboxWorker;
   transport: EmailTransport;
-  /** Stops the worker (waiting for its batch), then closes the SMTP transport. */
+  /** Background maintenance that runs in the same process as the worker (daily cleanup). */
+  maintenance: PeriodicTask[];
+  /** Starts the worker and the maintenance tasks. */
+  start: () => void;
+  /** Stops the worker (waiting for its batch) and maintenance, then closes the transport. */
   stop: () => Promise<void>;
 };
 
-/** Creates the SMTP transport and the worker with every registered handler. */
+/** Creates the SMTP transport, the worker with every registered handler, and maintenance. */
 export function createOutbox(deps: {
   db: Db;
   config: Pick<Config, 'appOrigin'>;
@@ -65,11 +74,26 @@ export function createOutbox(deps: {
     }),
     logger: deps.logger,
   });
+  const clock = deps.clock ?? systemClock;
+  const maintenance = [
+    createPeriodicTask({
+      name: 'auth-cleanup',
+      intervalMs: AUTH_CLEANUP_INTERVAL_MS,
+      initialDelayMs: 60 * 1000,
+      run: () => cleanupExpiredAuthData(deps.db, clock),
+      logger: deps.logger,
+    }),
+  ];
   return {
     worker,
     transport,
+    maintenance,
+    start() {
+      worker.start();
+      for (const task of maintenance) task.start();
+    },
     async stop() {
-      await worker.stop();
+      await Promise.all([worker.stop(), ...maintenance.map((task) => task.stop())]);
       transport.close();
     },
   };

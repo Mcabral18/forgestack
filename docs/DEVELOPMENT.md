@@ -20,7 +20,7 @@
 8. [Redis](#redis)
 9. [Email and the outbox worker](#email-and-the-outbox-worker)
 10. [Passwords and the audit log](#passwords-and-the-audit-log)
-11. [Authentication (Phase 2b)](#authentication-phase-2b)
+11. [Authentication (Phase 2b–2c)](#authentication-phase-2b2c)
 12. [API internals](#api-internals)
 13. [Web internals](#web-internals)
 14. [Testing](#testing)
@@ -42,6 +42,7 @@
 | CI (GitHub Actions), API Docker image, staging auto-deploy                                                      | ✅                                 |
 | Auth foundations (Phase 2a): auth tables, Argon2id hasher, outbox worker + email, audit log                     | ✅                                 |
 | Auth API part 1 (Phase 2b): register, verify email, login, logout, session + CSRF token                         | ✅                                 |
+| Auth API part 2 (Phase 2c): password reset, password change, step-up, sessions list/revoke, daily cleanup       | 🟡 in review                       |
 | Password reset/change, session management, auth pages, authorization, business features, caching, OpenTelemetry | 📋 Not yet ([ROADMAP](ROADMAP.md)) |
 
 Live staging: web <https://forgestack-gilt.vercel.app> · API <https://forgestack-api.onrender.com>.
@@ -162,11 +163,13 @@ So **no build step is needed** while developing or testing. `tsconfig.build.json
 | PostgreSQL     | Docker `postgres:18.7-alpine`           | same compose file                        | **Neon** PG 18, project `green-pond-34384177` (London)                                         |
 | Redis          | Docker `redis:8.6.10-alpine` with ACL   | same compose file                        | **Upstash** `forgestack-staging` (Frankfurt, TLS)                                              |
 | `/api` routing | Vite proxy → `:3000`                    | —                                        | Vercel rewrite → Render                                                                        |
-| Email (SMTP)   | Docker **Mailpit** (UI `:8025`)         | Mailpit (same compose file)              | **Brevo** free SMTP (Phase 2d, not configured yet)                                             |
-| Outbox worker  | own process (`pnpm dev` starts it)      | driven by tests (`runOnce()`)            | inside the API process ([ADR 0001](adr/0001-in-process-outbox-worker-in-staging.md), Phase 2d) |
+| Email (SMTP)   | Docker **Mailpit** (UI `:8025`)         | Mailpit (same compose file)              | **Resend** free SMTP (Phase 2e, not configured yet)                                            |
+| Outbox worker  | own process (`pnpm dev` starts it)      | driven by tests (`runOnce()`)            | inside the API process ([ADR 0001](adr/0001-in-process-outbox-worker-in-staging.md), Phase 2e) |
 | Config source  | root `.env`                             | workflow `env:` (throwaway values)       | Render env vars + GitHub `staging` secrets                                                     |
 
 The browser always talks to **one origin** and calls `/api/v1/...` relatively. That is why the web app needs **no environment variables** anywhere.
+
+> **Resend (staging email, Phase 2e).** Nodemailer talks to it over plain SMTP, so no SDK is needed: `SMTP_HOST=smtp.resend.com`, `SMTP_PORT=587` (STARTTLS), `SMTP_USER=resend`, `SMTP_PASSWORD` = an API key with **sending access only**. The free plan allows 3,000 emails per month and 100 per day. Without a verified domain, Resend sends only from `onboarding@resend.dev` and only to the account owner's own address: enough for a first test. To email other people, verify a domain (SPF and DKIM DNS records) and set `EMAIL_FROM` to an address on it.
 
 > **Vercel preview deployments** (one per PR) use the same `vercel.json`, so their `/api` also points at the **staging** API and database. Do not test destructive operations on previews.
 
@@ -189,12 +192,12 @@ Validated at startup by `apps/api/src/config/env.ts`. A missing or invalid varia
 | `TRUST_PROXY`                                                   | no                      | unset (= false)                      | unset                                    | unset (needed from Phase 3 for rate limiting)           | no     |
 | `ENABLE_API_DOCS`                                               | no                      | `true` unless production             | unset                                    | `false` (render.yaml)                                   | no     |
 | `MIGRATOR_DATABASE_URL`                                         | for migrations only     | —                                    | migrator role on local Docker            | GitHub secret, environment `staging`                    | 🔒     |
-| `SMTP_HOST`                                                     | for email               | unset (email off)                    | `127.0.0.1` (Mailpit)                    | Brevo (Phase 2d)                                        | no     |
+| `SMTP_HOST`                                                     | for email               | unset (email off)                    | `127.0.0.1` (Mailpit)                    | `smtp.resend.com` (Phase 2e)                            | no     |
 | `SMTP_PORT`                                                     | no                      | `587`                                | `1025`                                   | `587`                                                   | no     |
 | `SMTP_SECURE`                                                   | no                      | `false` (STARTTLS)                   | `false`                                  | `false`                                                 | no     |
-| `SMTP_USER` / `SMTP_PASSWORD`                                   | both or neither         | unset                                | unset                                    | Brevo SMTP login/key (Render dashboard)                 | 🔒     |
-| `EMAIL_FROM`                                                    | when `SMTP_HOST` is set | —                                    | `ForgeStack <no-reply@forgestack.local>` | a Brevo-verified sender                                 | no     |
-| `OUTBOX_WORKER_IN_PROCESS`                                      | no                      | `false`                              | `false`                                  | `true` (Phase 2d, ADR 0001)                             | no     |
+| `SMTP_USER` / `SMTP_PASSWORD`                                   | both or neither         | unset                                | unset                                    | `resend` / Resend API key (Render dashboard)            | 🔒     |
+| `EMAIL_FROM`                                                    | when `SMTP_HOST` is set | —                                    | `ForgeStack <no-reply@forgestack.local>` | an address on a domain verified in Resend               | no     |
+| `OUTBOX_WORKER_IN_PROCESS`                                      | no                      | `false`                              | `false`                                  | `true` (Phase 2e, ADR 0001)                             | no     |
 | `ARGON2_MEMORY_KIB` / `ARGON2_TIME_COST` / `ARGON2_PARALLELISM` | no                      | `19456` / `2` / `1` (OWASP baseline) | defaults                                 | defaults                                                | no     |
 | `PASSWORD_HASH_CONCURRENCY`                                     | no                      | `4`                                  | default                                  | default                                                 | no     |
 
@@ -265,7 +268,7 @@ Connection strings for managed databases use `sslmode=verify-full`.
 - **Options** (`infrastructure/redis/client.ts`): `commandTimeout 200 ms`, `maxRetriesPerRequest 1`, **offline queue disabled**, so a slow or absent Redis fails fast instead of stalling requests. The health ping waits for the `ready` state within the readiness deadline.
 - **Local ACL:** the default user is disabled. User `forgestack` has `+@all -@dangerous` plus `INFO`, `CLIENT SETNAME/SETINFO`. `FLUSHALL`, `CONFIG` and `KEYS` return `NOPERM` (integration-tested). `maxmemory-policy volatile-lru`.
 - **Staging (Upstash):** TLS, eviction **off**. The default user has full rights: a documented deviation for staging only.
-- Cached today: sessions only (`sess:{sha256(token)}`, TTL ≤ 60 s, see [Authentication](#authentication-phase-2b)). The caching rules are in STACK.md §10.
+- Cached today: sessions only (`sess:{sha256(token)}`, TTL ≤ 60 s, see [Authentication](#authentication-phase-2b2c)). The caching rules are in STACK.md §10.
 
 ---
 
@@ -288,25 +291,39 @@ Emails are never sent during an HTTP request. A request writes an **outbox job**
 - **Benchmark:** `pnpm --filter @forgestack/api bench:argon2`.
 - **Audit:** `recordAuditEvent(tx, { action, actorId, … })` from `modules/audit`. Actions are a closed list; metadata keys that look like secrets (`password`, `token`, `hash`, `csrf`, …) are refused. The table is append-only for the app role.
 
-## Authentication (Phase 2b)
+## Authentication (Phase 2b–2c)
 
 Endpoints under `/api/v1/auth` (OpenAPI at `/api/docs` in development):
 
-| Endpoint                    | Does                                                      | Notes                                                                                                                      |
-| --------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `POST /register`            | Creates the account and queues the verification email     | Always `202` with the same body; existing owners get an email instead                                                      |
-| `POST /verify-email`        | Consumes the token from the email link                    | `400 INVALID_TOKEN` if used, superseded or older than 24 h                                                                 |
-| `POST /verify-email/resend` | Queues a new link (unverified accounts only)              | Always `202`                                                                                                               |
-| `POST /login`               | Verifies the password, creates a session, sets the cookie | `401 INVALID_CREDENTIALS` for unknown email **and** wrong password; `403 EMAIL_NOT_VERIFIED` only after a correct password |
-| `POST /logout`              | Deletes the session, clears the cookie                    | `204`, idempotent                                                                                                          |
-| `GET /session`              | Current user + CSRF token                                 | `401` without a valid session                                                                                              |
+| Endpoint                       | Does                                                      | Notes                                                                                                                      |
+| ------------------------------ | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `POST /register`               | Creates the account and queues the verification email     | Always `202` with the same body; existing owners get an email instead                                                      |
+| `POST /verify-email`           | Consumes the token from the email link                    | `400 INVALID_TOKEN` if used, superseded or older than 24 h                                                                 |
+| `POST /verify-email/resend`    | Queues a new link (unverified accounts only)              | Always `202`                                                                                                               |
+| `POST /login`                  | Verifies the password, creates a session, sets the cookie | `401 INVALID_CREDENTIALS` for unknown email **and** wrong password; `403 EMAIL_NOT_VERIFIED` only after a correct password |
+| `POST /logout`                 | Deletes the session, clears the cookie                    | `204`, idempotent                                                                                                          |
+| `GET /session`                 | Current user + CSRF token                                 | `401` without a valid session                                                                                              |
+| `POST /password-reset/request` | Queues a reset link (active accounts only)                | Always `202` with the same body                                                                                            |
+| `POST /password-reset/confirm` | Sets the new password with the token                      | Single use, 30 min, newest link only. Revokes **every** session, confirms the email, sends a "password changed" notice     |
+| `POST /reauthenticate`         | Step-up: re-enter the password (session required)         | `204`; wrong password `403 REAUTH_REQUIRED`. Opens a 10-minute step-up window on this session                              |
+
+Endpoints under `/api/v1/me` (session required, always scoped to the caller):
+
+| Endpoint               | Does                                                                   | Notes                                                                   |
+| ---------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `POST /password`       | Changes the password (`currentPassword`, `newPassword`)                | Revokes all sessions, sets a **new** cookie (rotation), emails a notice |
+| `GET /sessions`        | My live sessions (`id`, `current`, user agent, IP, created, last seen) | At most 100, newest first; never tokens or hashes                       |
+| `DELETE /sessions/:id` | Revokes one session                                                    | Current one = logout. Another one needs step-up. Not mine → `404`       |
+| `DELETE /sessions`     | "Sign out everywhere else"                                             | Needs step-up; returns `{ revoked }`                                    |
 
 - **Session cookie:** `fs_sid` in development, `__Host-fs_sid` + `Secure` in production; `HttpOnly`, `SameSite=Lax`, `Path=/`. The database stores only `sha256(token)`.
 - **Lookup:** `authenticate` (`plugins/authenticate.ts`) resolves the cookie through the Redis cache (`sess:{hash}`, TTL ≤ 60 s) and falls back to PostgreSQL. Expired sessions are deleted and answer `401 SESSION_EXPIRED`.
 - **Expiry:** 24 h idle (sliding, `last_seen_at` written at most every 5 min), 30 days absolute.
 - **CSRF token:** HMAC of the session token; returned by login and `GET /session`. Enforcement arrives in Phase 3.
+- **Step-up:** revoking other sessions needs a password entered in the last 10 minutes (`sessions.reauthenticated_at`, set at login and by `POST /auth/reauthenticate`); otherwise `403 REAUTH_REQUIRED`. A password change always asks for the current password.
+- **Cleanup:** `cleanupExpiredAuthData` (`modules/auth/cleanup.ts`) deletes expired sessions and used/expired tokens in batches of 1000. It runs daily as a periodic task next to the outbox worker (1 min after start, then every 24 h).
 - **Clock:** expiry logic reads an injectable clock (`buildApp({ clock })`), which the integration tests move forward.
-- **Try it locally:** register at `POST /api/v1/auth/register` (Swagger UI), open the email in Mailpit (`:8025`), copy the token after `#token=`, then `POST /verify-email` and `POST /login`.
+- **Try it locally:** register at `POST /api/v1/auth/register` (Swagger UI), open the email in Mailpit (`:8025`), copy the token after `#token=`, then `POST /verify-email` and `POST /login`. The reset flow works the same way with `POST /password-reset/request` and the "Reset your password" email.
 
 ## API internals
 

@@ -137,19 +137,19 @@ These are official plugins or direct companions of the mandatory technologies.
 
 The mandatory list does not cover these needs. Each one is proposed, with an in-stack fallback where one exists. **Do not add them without explicit authorization.**
 
-| Need                                                           | Proposed                                                                                                             | In-stack fallback if rejected                                       |
-| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| Monorepo package manager                                       | ✅ **Approved 2026-12-09:** **pnpm** 12 workspaces                                                                   | npm workspaces (works, slower, weaker isolation)                    |
-| Sending email                                                  | ✅ **Approved 2026-12-10:** **Nodemailer** (SMTP) + **Mailpit** container in dev; **Brevo** free SMTP in staging     | None. Email verification and password reset need an SMTP client.    |
-| Reverse proxy / TLS termination / static hosting in production | **Caddy** (automatic HTTPS)                                                                                          | nginx (manual TLS)                                                  |
-| Staging hosting (free tier)                                    | ✅ **Approved 2026-12-09:** Vercel (web + `/api` proxy), Render (API, Docker), Neon (PostgreSQL 18), Upstash (Redis) | Self-hosted Docker Compose on a VM                                  |
-| Frontend component tests                                       | ✅ **Approved 2026-12-10:** `@testing-library/react` + `jsdom`                                                       | Vitest browser mode                                                 |
-| End-to-end tests                                               | Playwright                                                                                                           | None (manual testing)                                               |
-| Dependency and secret scanning in CI                           | OSV-Scanner, gitleaks, Trivy, Dependabot                                                                             | `pnpm audit` only                                                   |
-| Local observability backend                                    | `grafana/otel-lgtm` image (Collector + Prometheus + Tempo + Loki + Grafana in one container)                         | Console exporters                                                   |
-| Forms                                                          | `react-hook-form` (+ `@hookform/resolvers`)                                                                          | Plain controlled forms + Zod `safeParse` (the **default**)          |
-| MFA (optional phase)                                           | `otplib` (TOTP), later `@simplewebauthn/server` (passkeys)                                                           | Not available                                                       |
-| Background jobs at scale                                       | BullMQ                                                                                                               | Postgres outbox + `FOR UPDATE SKIP LOCKED` worker (the **default**) |
+| Need                                                           | Proposed                                                                                                                                             | In-stack fallback if rejected                                       |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Monorepo package manager                                       | ✅ **Approved 2026-12-09:** **pnpm** 12 workspaces                                                                                                   | npm workspaces (works, slower, weaker isolation)                    |
+| Sending email                                                  | ✅ **Approved 2026-12-10:** **Nodemailer** (SMTP) + **Mailpit** container in dev; **Resend** free SMTP in staging (changed from Brevo on 2026-12-10) | None. Email verification and password reset need an SMTP client.    |
+| Reverse proxy / TLS termination / static hosting in production | **Caddy** (automatic HTTPS)                                                                                                                          | nginx (manual TLS)                                                  |
+| Staging hosting (free tier)                                    | ✅ **Approved 2026-12-09:** Vercel (web + `/api` proxy), Render (API, Docker), Neon (PostgreSQL 18), Upstash (Redis)                                 | Self-hosted Docker Compose on a VM                                  |
+| Frontend component tests                                       | ✅ **Approved 2026-12-10:** `@testing-library/react` + `jsdom`                                                                                       | Vitest browser mode                                                 |
+| End-to-end tests                                               | Playwright                                                                                                                                           | None (manual testing)                                               |
+| Dependency and secret scanning in CI                           | OSV-Scanner, gitleaks, Trivy, Dependabot                                                                                                             | `pnpm audit` only                                                   |
+| Local observability backend                                    | `grafana/otel-lgtm` image (Collector + Prometheus + Tempo + Loki + Grafana in one container)                                                         | Console exporters                                                   |
+| Forms                                                          | `react-hook-form` (+ `@hookform/resolvers`)                                                                                                          | Plain controlled forms + Zod `safeParse` (the **default**)          |
+| MFA (optional phase)                                           | `otplib` (TOTP), later `@simplewebauthn/server` (passkeys)                                                                                           | Not available                                                       |
+| Background jobs at scale                                       | BullMQ                                                                                                                                               | Postgres outbox + `FOR UPDATE SKIP LOCKED` worker (the **default**) |
 
 ---
 
@@ -728,17 +728,17 @@ All developers and AI agents **must**:
 
 ## 20. Implementation status tracker
 
-| Area                                                   | Status                                                                                               |
-| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| Documentation baseline (this file + `docs/*`)          | ✅ Implemented (2026-12-09)                                                                          |
-| Monorepo, tooling, Docker dev env (Phase 1)            | 🟡 In progress: CI green; awaiting the owner's local Docker run (clean clone + `docker compose ps`)  |
-| Staging environment (Vercel + Render + Neon + Upstash) | ✅ Implemented (2026-12-10), see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)                            |
-| Authentication (Phase 2)                               | 🟡 In progress: 2a ✅ merged; 2b (register, verify, login, logout, session) in review; 2c–2e pending |
-| Security hardening (Phase 3)                           | 📋 Proposed                                                                                          |
-| Projects, tasks, RBAC (Phase 4)                        | 📋 Proposed                                                                                          |
-| Caching and query optimization (Phase 5)               | 📋 Proposed                                                                                          |
-| Quality: tests, load tests, observability (Phase 6)    | 📋 Proposed                                                                                          |
-| Production readiness (Phase 7)                         | 📋 Proposed                                                                                          |
-| MFA (Phase 8, optional)                                | 📋 Proposed                                                                                          |
+| Area                                                   | Status                                                                                                                                        |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Documentation baseline (this file + `docs/*`)          | ✅ Implemented (2026-12-09)                                                                                                                   |
+| Monorepo, tooling, Docker dev env (Phase 1)            | 🟡 In progress: CI green; awaiting the owner's local Docker run (clean clone + `docker compose ps`)                                           |
+| Staging environment (Vercel + Render + Neon + Upstash) | ✅ Implemented (2026-12-10), see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)                                                                     |
+| Authentication (Phase 2)                               | 🟡 In progress: 2a ✅ and 2b ✅ merged; 2c (password reset, password change, step-up, sessions list/revoke, cleanup) in review; 2d–2e pending |
+| Security hardening (Phase 3)                           | 📋 Proposed                                                                                                                                   |
+| Projects, tasks, RBAC (Phase 4)                        | 📋 Proposed                                                                                                                                   |
+| Caching and query optimization (Phase 5)               | 📋 Proposed                                                                                                                                   |
+| Quality: tests, load tests, observability (Phase 6)    | 📋 Proposed                                                                                                                                   |
+| Production readiness (Phase 7)                         | 📋 Proposed                                                                                                                                   |
+| MFA (Phase 8, optional)                                | 📋 Proposed                                                                                                                                   |
 
 Phase details and acceptance criteria: [docs/ROADMAP.md](docs/ROADMAP.md).

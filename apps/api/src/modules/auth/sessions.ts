@@ -6,10 +6,15 @@ import type { Clock } from '../../shared/clock.js';
 import { generateToken, sha256 } from '../../shared/crypto.js';
 import {
   deleteSessionByTokenHash,
+  deleteSessionOfUser,
+  deleteSessionsOfUser,
   insertSession,
+  listSessionsOfUser,
   selectSessionByTokenHash,
   touchSession,
+  updateReauthenticatedAt,
   type SessionRow,
+  type SessionSummaryRow,
 } from './repository.js';
 
 /** STACK.md §11.2. */
@@ -19,6 +24,10 @@ export const SESSION_ABSOLUTE_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
 export const SESSION_TOUCH_INTERVAL_MS = 5 * 60 * 1000;
 /** Upper bound of the Redis cache TTL (a revocation is visible everywhere within this time). */
 export const SESSION_CACHE_MAX_TTL_MS = 60 * 1000;
+/** Step-up window: sensitive actions need a password entered at most this long ago. */
+export const STEP_UP_WINDOW_MS = 10 * 60 * 1000;
+/** Upper bound of the session list (a user rarely has more than a handful). */
+export const SESSION_LIST_LIMIT = 100;
 
 const CSRF_DERIVATION_LABEL = 'forgestack-csrf-v1';
 
@@ -52,6 +61,19 @@ export type SessionService = {
   resolve: (token: string) => Promise<SessionLookup>;
   /** Deletes the session identified by a raw token (logout, rotation). */
   revokeByToken: (token: string) => Promise<void>;
+  /** Deletes one of the user's sessions by id. False when it does not exist or is not theirs. */
+  revokeOne: (userId: string, sessionId: string) => Promise<boolean>;
+  /** Deletes all the user's sessions except `keepSessionId`. Returns how many were deleted. */
+  revokeOthers: (userId: string, keepSessionId: string) => Promise<number>;
+  /**
+   * Removes cache entries of sessions already deleted in the database. Call it after the
+   * transaction that deleted them commits.
+   */
+  evict: (tokenHashes: readonly Buffer[]) => Promise<void>;
+  /** Records a successful step-up on the session identified by the raw token. */
+  markReauthenticated: (sessionId: string, token: string) => Promise<void>;
+  /** The user's live sessions, most recently used first. */
+  list: (userId: string) => Promise<SessionSummaryRow[]>;
 };
 
 type CachedSession = {
@@ -227,6 +249,33 @@ export function createSessionService(deps: {
 
     async revokeByToken(token) {
       await revokeHash(sha256(token));
+    },
+
+    async revokeOne(userId, sessionId) {
+      const tokenHash = await deleteSessionOfUser(db, userId, sessionId);
+      if (!tokenHash) return false;
+      await cacheDelete(cacheKey(tokenHash));
+      return true;
+    },
+
+    async revokeOthers(userId, keepSessionId) {
+      const hashes = await deleteSessionsOfUser(db, userId, keepSessionId);
+      for (const tokenHash of hashes) await cacheDelete(cacheKey(tokenHash));
+      return hashes.length;
+    },
+
+    async evict(tokenHashes) {
+      for (const tokenHash of tokenHashes) await cacheDelete(cacheKey(tokenHash));
+    },
+
+    async markReauthenticated(sessionId, token) {
+      await updateReauthenticatedAt(db, sessionId, clock());
+      // The cached copy holds the old timestamp: drop it so the next lookup reads PostgreSQL.
+      await cacheDelete(cacheKey(sha256(token)));
+    },
+
+    list(userId) {
+      return listSessionsOfUser(db, userId, clock(), SESSION_LIST_LIMIT);
     },
   };
 }

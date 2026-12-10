@@ -57,4 +57,4 @@ closeWithGrace({ delay: 10_000, logger: false }, async ({ signal, err }) => {
   logger.info('Shutdown complete');
 });
 
-outbox.worker.start();
+outbox.start();

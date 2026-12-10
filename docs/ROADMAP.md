@@ -94,14 +94,14 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 > | PR  | Scope                                                                                                                                                                | Status            |
 > | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
 > | 2a  | Foundations: tables + migration, Argon2id hasher + policy + benchmark, Nodemailer + Mailpit, outbox writer/worker, audit writer, ADRs 0001–0002                      | ✅ Merged (PR #5) |
-> | 2b  | Auth API, part 1: register, verify email (+ resend), login, logout, `GET /auth/session` + CSRF token, `authenticate` hook, Redis session cache, idle/absolute expiry | 🟡 In review      |
-> | 2c  | Auth API, part 2: password reset, password change (step-up), sessions list/revoke, cleanup of expired sessions and tokens                                            | 📋                |
+> | 2b  | Auth API, part 1: register, verify email (+ resend), login, logout, `GET /auth/session` + CSRF token, `authenticate` hook, Redis session cache, idle/absolute expiry | ✅ Merged (PR #6) |
+> | 2c  | Auth API, part 2: password reset, password change (step-up), sessions list/revoke, cleanup of expired sessions and tokens                                            | 🟡 In review      |
 > | 2d  | Frontend: auth pages, `requireSession` loader, api-client CSRF header, Testing Library                                                                               | 📋                |
-> | 2e  | Staging: Brevo SMTP, in-process worker on Render                                                                                                                     | 📋                |
+> | 2e  | Staging: Resend SMTP, in-process worker on Render                                                                                                                    | 📋                |
 
 **Goal:** secure registration, verification, login, logout, password recovery and session management.
 
-**Depends on:** Phase 1, Nodemailer + Mailpit approval (✅ approved 2026-12-10, with Brevo for staging email and Testing Library for UI tests).
+**Depends on:** Phase 1, Nodemailer + Mailpit approval (✅ approved 2026-12-10, with Resend for staging email (changed from Brevo) and Testing Library for UI tests).
 
 **Deliverables**
 
