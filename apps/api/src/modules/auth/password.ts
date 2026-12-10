@@ -1,6 +1,7 @@
 import argon2 from 'argon2';
 import type { Argon2Config } from '../../config/env.js';
 import { AppError } from '../../shared/app-error.js';
+import { generateToken } from '../../shared/crypto.js';
 import { createSemaphore, SemaphoreQueueFullError } from '../../shared/semaphore.js';
 import { COMMON_PASSWORDS } from './common-passwords.js';
 
@@ -86,7 +87,9 @@ export function createPasswordHasher(config: Argon2Config): PasswordHasher {
     verify,
     async verifyDummy(password) {
       // Computed once, lazily, with the current parameters so the work matches a real verify.
-      dummyHash ??= limited(() => argon2.hash('forgestack-dummy-password', options));
+      // Random input, generated per process: no fixed string in the code, and the hash can never
+      // match a real password.
+      dummyHash ??= limited(() => argon2.hash(generateToken(), options));
       await verify(await dummyHash, password);
     },
     needsRehash(hash) {
