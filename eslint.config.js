@@ -162,6 +162,13 @@ export default defineConfig(
         'error',
         { object: 'window', property: 'localStorage', message: 'Do not use web storage.' },
         { object: 'window', property: 'sessionStorage', message: 'Do not use web storage.' },
+        { object: 'globalThis', property: 'localStorage', message: 'Do not use web storage.' },
+        { object: 'globalThis', property: 'sessionStorage', message: 'Do not use web storage.' },
+        {
+          object: 'document',
+          property: 'cookie',
+          message: 'The session cookie is HttpOnly; JavaScript never reads or writes cookies.',
+        },
       ],
       // XSS hygiene (SECURITY.md): no raw HTML injection.
       'no-restricted-syntax': [
