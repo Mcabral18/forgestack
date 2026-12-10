@@ -119,8 +119,8 @@ async function registerAndVerify(address = uniqueEmail()) {
   return address;
 }
 
-async function login(address: string, previousCookie?: string) {
-  const res = await post('/login', { email: address, password: PASSWORD }, previousCookie);
+async function login(address: string, previousCookie?: string, password = PASSWORD) {
+  const res = await post('/login', { email: address, password }, previousCookie);
   expect(res.statusCode).toBe(200);
   const cookie = res.cookies.find((c) => c.name === 'fs_sid');
   if (!cookie) throw new Error('No session cookie');
@@ -777,7 +777,7 @@ describe('Phase 2c audit and logging', () => {
     const address = await registerAndVerify();
     const token = await resetToken(address);
     await post('/password-reset/confirm', { token, password: NEW_PASSWORD });
-    const { token: session } = await login(address);
+    const { token: session } = await login(address, undefined, NEW_PASSWORD);
     await post('/reauthenticate', { password: 'wrong horse battery staple' }, session);
     await post('/reauthenticate', { password: NEW_PASSWORD }, session);
     const changed = await me('POST', '/password', session, {
@@ -807,7 +807,7 @@ describe('Phase 2c audit and logging', () => {
     const address = await registerAndVerify();
     const token = await resetToken(address);
     await post('/password-reset/confirm', { token, password: NEW_PASSWORD });
-    const { token: session } = await login(address);
+    const { token: session } = await login(address, undefined, NEW_PASSWORD);
     await post('/reauthenticate', { password: NEW_PASSWORD }, session);
     const changed = await me('POST', '/password', session, {
       currentPassword: NEW_PASSWORD,
