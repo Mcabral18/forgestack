@@ -12,10 +12,12 @@ import {
   findUserById,
   markEmailVerified,
   setPasswordHash,
+  setVerifiedEmail,
 } from '../users/index.js';
 import { SEND_PASSWORD_RESET_EMAIL_JOB, SEND_VERIFICATION_EMAIL_JOB } from './emails.js';
 import { checkPasswordPolicy, type PasswordHasher } from './password.js';
 import {
+  consumeEmailChangeToken,
   consumeToken,
   deleteSessionsOfUser,
   findValidToken,
@@ -115,6 +117,40 @@ export function createAuthService(deps: {
         await recordAuditEvent(tx, {
           action: 'auth.email.verify',
           actorId: userId,
+          ip: ctx.ip,
+          requestId: ctx.requestId,
+        });
+      });
+    },
+
+    /**
+     * Applies an email change from the link sent to the new address. The link is the proof, so
+     * no session is needed. 409 when another account took the address since the request.
+     */
+    async confirmEmailChange(token: string, ctx: RequestContext): Promise<void> {
+      const now = clock();
+      await db.transaction(async (tx) => {
+        const change = await consumeEmailChangeToken(tx, sha256(token), now);
+        if (!change) throw invalidToken();
+        const user = await findUserById(tx, change.userId);
+        if (user?.status !== 'active') throw invalidToken();
+        if (!(await setVerifiedEmail(tx, user.id, change.newEmail, now))) {
+          throw new AppError('CONFLICT', 409, 'This email address is now used by another account.');
+        }
+        await supersedeTokens(tx, 'email_change', user.id, now);
+        await enqueueOutboxJob(
+          tx,
+          sendEmailJob({
+            template: 'email-changed',
+            to: user.email,
+            displayName: user.displayName,
+          }),
+        );
+        await recordAuditEvent(tx, {
+          action: 'auth.email.change.complete',
+          actorId: user.id,
+          resourceType: 'user',
+          resourceId: user.id,
           ip: ctx.ip,
           requestId: ctx.requestId,
         });

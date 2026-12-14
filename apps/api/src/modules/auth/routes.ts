@@ -2,6 +2,7 @@ import {
   acceptedResponseSchema,
   errorResponseSchema,
   loginBodySchema,
+  confirmEmailChangeBodySchema,
   passwordResetConfirmBodySchema,
   passwordResetRequestBodySchema,
   reauthenticateBodySchema,
@@ -150,6 +151,28 @@ export const authRoutes: FastifyPluginCallbackZod<AuthRoutesOptions> = (app, opt
       return {
         success: true as const,
         data: { message: 'Your password was changed. Please sign in again.' },
+      };
+    },
+  );
+
+  app.post(
+    '/email-change/confirm',
+    {
+      config: { auth: 'none' },
+      // Same guessing protection as the reset link (shared counters).
+      preHandler: app.limit(limits.passwordResetConfirm),
+      schema: {
+        tags: ['auth'],
+        summary: 'Apply an email change with the token from the link sent to the new address',
+        body: confirmEmailChangeBodySchema,
+        response: { 200: acceptedResponseSchema, ...errors, 409: errorResponseSchema },
+      },
+    },
+    async (request) => {
+      await service.confirmEmailChange(request.body.token, requestContext(request));
+      return {
+        success: true as const,
+        data: { message: 'Your email address was changed. Use it to sign in from now on.' },
       };
     },
   );

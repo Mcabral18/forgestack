@@ -1,9 +1,12 @@
 import type { DbExecutor } from '../../infrastructure/database/client.js';
+import { PG_UNIQUE_VIOLATION, pgErrorCode } from '../../shared/pg-errors.js';
 import {
   insertUser,
   selectUserByEmail,
   selectUserById,
   selectUserWithPasswordById,
+  updateDisplayName,
+  updateEmail,
   updateEmailVerifiedAt,
   updatePasswordHash,
   type UserRecord,
@@ -62,4 +65,33 @@ export async function findActiveUserByEmail(
   if (!user || user.status !== 'active' || !user.emailVerifiedAt) return null;
   const { passwordHash: _passwordHash, ...record } = user;
   return record;
+}
+
+export function setDisplayName(
+  db: DbExecutor,
+  id: string,
+  displayName: string,
+  now: Date,
+): Promise<void> {
+  return updateDisplayName(db, id, displayName, now);
+}
+
+/**
+ * Replaces the email with an address whose inbox was just proven (email change). False when
+ * another account took the address in the meantime: inside a transaction, the transaction is
+ * then aborted, so the caller must throw.
+ */
+export async function setVerifiedEmail(
+  db: DbExecutor,
+  id: string,
+  email: string,
+  now: Date,
+): Promise<boolean> {
+  try {
+    await updateEmail(db, id, email, now);
+    return true;
+  } catch (error) {
+    if (pgErrorCode(error) === PG_UNIQUE_VIOLATION) return false;
+    throw error;
+  }
 }

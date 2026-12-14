@@ -1,10 +1,14 @@
 import {
+  acceptedResponseSchema,
   changePasswordBodySchema,
   errorResponseSchema,
+  profileResponseSchema,
+  requestEmailChangeBodySchema,
   revokedSessionsResponseSchema,
   sessionIdParamsSchema,
   sessionListResponseSchema,
   sessionResponseSchema,
+  updateProfileBodySchema,
 } from '@forgestack/shared';
 import type { CookieSerializeOptions } from '@fastify/cookie';
 import type { FastifyRequest } from 'fastify';
@@ -45,6 +49,52 @@ export const accountRoutes: FastifyPluginCallbackZod<AccountRoutesOptions> = (
     void reply.header('cache-control', 'no-store');
     next(null, payload);
   });
+
+  app.patch(
+    '/profile',
+    {
+      schema: {
+        tags: ['account'],
+        summary: 'Change my display name',
+        body: updateProfileBodySchema,
+        response: { 200: profileResponseSchema, ...errors },
+      },
+    },
+    async (request) => {
+      const user = await account.updateProfile(
+        currentSession(request),
+        request.body,
+        requestContext(request),
+      );
+      return { success: true as const, data: { user } };
+    },
+  );
+
+  app.post(
+    '/email',
+    {
+      schema: {
+        tags: ['account'],
+        summary: 'Change my email address (needs a recent step-up; confirmed from the new inbox)',
+        body: requestEmailChangeBodySchema,
+        response: { 202: acceptedResponseSchema, ...errors, 422: errorResponseSchema },
+      },
+    },
+    async (request, reply) => {
+      await account.requestEmailChange(
+        currentSession(request),
+        request.body.newEmail,
+        requestContext(request),
+      );
+      return reply.status(202).send({
+        success: true as const,
+        data: {
+          message:
+            'If the address can be used, a confirmation link is on its way to it. The change applies once you open it.',
+        },
+      });
+    },
+  );
 
   app.post(
     '/password',

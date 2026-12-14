@@ -87,28 +87,29 @@ Method: STRIDE over the data-flow diagram in [ARCHITECTURE.md](ARCHITECTURE.md#s
 
 ## Attack surface
 
-| Entry point                                | Auth                     | Notes                                                                          |
-| ------------------------------------------ | ------------------------ | ------------------------------------------------------------------------------ |
-| `POST /api/v1/auth/register`               | none                     | Rate limited. Enumeration-safe.                                                |
-| `POST /api/v1/auth/login`                  | none                     | Rate limited (IP + account). Generic errors.                                   |
-| `POST /api/v1/auth/logout`                 | session                  | CSRF-protected                                                                 |
-| `GET  /api/v1/auth/session`                | optional                 | Returns user + CSRF token. `Cache-Control: no-store`.                          |
-| `POST /api/v1/auth/verify-email`           | none                     | Token in body (not query) for POST. Link lands on SPA route, which POSTs.      |
-| `POST /api/v1/auth/verify-email/resend`    | none                     | Rate limited. Enumeration-safe.                                                |
-| `POST /api/v1/auth/password-reset/request` | none                     | Rate limited. Enumeration-safe.                                                |
-| `POST /api/v1/auth/password-reset/confirm` | none                     | Token single-use, 30 min                                                       |
-| `POST /api/v1/auth/reauthenticate`         | session                  | Step-up: re-enter the password. Opens a 10 min window on this session          |
-| `POST /api/v1/me/password`                 | session + step-up        | Rotates session, revokes others                                                |
-| `GET/DELETE /api/v1/me/sessions[/:id]`     | session (+ step-up)      | Own sessions only. Revoking _other_ sessions needs step-up. Foreign id → 404   |
-| `/api/v1/me/**`                            | session                  | Own profile and sessions only                                                  |
-| `/api/v1/projects/**`, `/api/v1/tasks/**`  | session                  | Membership-scoped                                                              |
-| `/api/v1/notifications/**`                 | session                  | Owner-scoped                                                                   |
-| `/api/v1/admin/**`                         | session + global `admin` | Audited. `super_admin` passes every `admin` check                              |
-| `/api/docs` (OpenAPI UI)                   | dev only                 | Disabled or admin-protected in prod                                            |
-| `/health/live`, `/health/ready`            | none                     | Minimal body. Not routed publicly (or minimal).                                |
-| Email links                                | —                        | Point only to the configured `APP_ORIGIN`. Never built from the `Host` header. |
-| Static SPA files                           | none                     | CSP, immutable assets                                                          |
-| Outbound: SMTP                             | —                        | Fixed host from config. No user-controlled destinations.                       |
+| Entry point                                     | Auth                     | Notes                                                                          |
+| ----------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------ |
+| `POST /api/v1/auth/register`                    | none                     | Rate limited. Enumeration-safe.                                                |
+| `POST /api/v1/auth/login`                       | none                     | Rate limited (IP + account). Generic errors.                                   |
+| `POST /api/v1/auth/logout`                      | session                  | CSRF-protected                                                                 |
+| `GET  /api/v1/auth/session`                     | optional                 | Returns user + CSRF token. `Cache-Control: no-store`.                          |
+| `POST /api/v1/auth/verify-email`                | none                     | Token in body (not query) for POST. Link lands on SPA route, which POSTs.      |
+| `POST /api/v1/auth/verify-email/resend`         | none                     | Rate limited. Enumeration-safe.                                                |
+| `POST /api/v1/auth/password-reset/request`      | none                     | Rate limited. Enumeration-safe.                                                |
+| `POST /api/v1/auth/password-reset/confirm`      | none                     | Token single-use, 30 min                                                       |
+| `POST /api/v1/auth/email-change/confirm`        | none                     | Token single-use, 1 h, sent to the new address                                 |
+| `POST /api/v1/auth/reauthenticate`              | session                  | Step-up: re-enter the password. Opens a 10 min window on this session          |
+| `POST /api/v1/me/password`                      | session + step-up        | Rotates session, revokes others                                                |
+| `GET/DELETE /api/v1/me/sessions[/:id]`          | session (+ step-up)      | Own sessions only. Revoking _other_ sessions needs step-up. Foreign id → 404   |
+| `/api/v1/me/**`                                 | session (+ step-up)      | Own profile, email and sessions only. Email change needs step-up               |
+| `/api/v1/projects/**`, `/api/v1/tasks/**`       | session                  | Membership-scoped                                                              |
+| `/api/v1/notifications/**`, `/api/v1/dashboard` | session                  | Owner-scoped: keyed by the session user only. Foreign notification id → 404    |
+| `/api/v1/admin/**`                              | session + global `admin` | Audited. `super_admin` passes every `admin` check                              |
+| `/api/docs` (OpenAPI UI)                        | dev only                 | Disabled or admin-protected in prod                                            |
+| `/health/live`, `/health/ready`                 | none                     | Minimal body. Not routed publicly (or minimal).                                |
+| Email links                                     | —                        | Point only to the configured `APP_ORIGIN`. Never built from the `Host` header. |
+| Static SPA files                                | none                     | CSP, immutable assets                                                          |
+| Outbound: SMTP                                  | —                        | Fixed host from config. No user-controlled destinations.                       |
 
 Referrer leakage of tokens in URLs: the verification and reset pages are served with `Referrer-Policy: no-referrer`. The SPA reads the token from the URL, **immediately removes it** via `history.replaceState`, and POSTs it.
 
@@ -231,9 +232,14 @@ Flows and diagrams: [ARCHITECTURE.md → Authentication flow](ARCHITECTURE.md#au
 | Side effects | Sets `email_verified_at`                                                                                                                                                                                         | Sets password, **revokes all sessions**, confirms the email, audit, notification email |
 | Created by   | The outbox worker, when it sends the email. The plaintext token exists only in worker memory and in the email, never in the database or the outbox ([ADR 0002](adr/0002-email-tokens-created-by-the-worker.md)). | same                                                                                   |
 
-### Email change (Phase 4+)
+### Email change (Phase 4c ✅)
 
 Requires step-up. Sends confirmation to the **new** address and a notice to the **old** address. The change applies only after the new address is confirmed.
+
+- `POST /api/v1/me/email {newEmail}`: 403 `REAUTH_REQUIRED` outside the 10 min step-up window; 422 for the current address. Otherwise always 202 with the same body, also when another account has the address (no enumeration oracle): a taken address gets no link, and the audit entry records `address_taken`.
+- The worker creates the token (ADR 0002) in `email_change_tokens` (SHA-256 only, with the new address), supersedes older ones, and mails the link `/confirm-email-change#token=…` to the new address. TTL 1 hour, single use.
+- `POST /api/v1/auth/email-change/confirm {token}` (public, the link is the proof; rate-limited like reset confirm) swaps the address, marks it verified, notifies the old address, and audits. 409 `CONFLICT` if another account took the address meanwhile. Sessions stay valid: the person changing it already proved the password.
+- Evidence: `apps/api/test/integration/account.int.test.ts`.
 
 ### MFA (optional, Phase 8)
 

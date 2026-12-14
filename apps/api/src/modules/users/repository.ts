@@ -119,3 +119,25 @@ export async function selectUserWithPasswordById(
     .limit(1);
   return row ?? null;
 }
+
+export async function updateDisplayName(
+  db: DbExecutor,
+  id: string,
+  displayName: string,
+  now: Date,
+): Promise<void> {
+  await db.update(users).set({ displayName, updatedAt: now }).where(eq(users.id, id));
+}
+
+/** Sets a new, verified email. Throws a unique violation when another account has it. */
+export async function updateEmail(
+  db: DbExecutor,
+  id: string,
+  email: string,
+  now: Date,
+): Promise<void> {
+  await db
+    .update(users)
+    .set({ email, emailVerifiedAt: now, updatedAt: now })
+    .where(eq(users.id, id));
+}

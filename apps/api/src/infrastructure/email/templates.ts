@@ -83,3 +83,34 @@ export function accountExistsTemplate(input: { displayName: string; link: string
     'If it was not you, you can ignore this email.',
   ]);
 }
+
+/** Sent to the NEW address: the change applies only when this link is opened. */
+export function confirmEmailChangeTemplate(input: {
+  displayName: string;
+  link: string;
+}): RenderedEmail {
+  return render('Confirm your new email address', input.displayName, [
+    'You asked to use this address for your ForgeStack account. Open the link below within 1 hour to confirm it:',
+    { label: 'Confirm the new address', href: input.link },
+    'If you did not ask for this, you can ignore this email: nothing changes.',
+  ]);
+}
+
+/** Sent to the OLD address when a change is requested. */
+export function emailChangeRequestedTemplate(input: {
+  displayName: string;
+  newEmail: string;
+}): RenderedEmail {
+  return render('Your email address is about to change', input.displayName, [
+    `Someone signed in to your ForgeStack account asked to change its email address to ${input.newEmail}. The change applies only after that address is confirmed.`,
+    'If this was not you, change your password now and sign out your other sessions.',
+  ]);
+}
+
+/** Sent to the OLD address once the change is done. */
+export function emailChangedTemplate(input: { displayName: string }): RenderedEmail {
+  return render('Your email address was changed', input.displayName, [
+    'The email address of your ForgeStack account was changed. You now sign in with the new address.',
+    'If this was not you, contact support immediately.',
+  ]);
+}

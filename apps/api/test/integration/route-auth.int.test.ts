@@ -17,6 +17,7 @@ const PUBLIC_ROUTES: Record<string, 'none' | 'optional'> = {
   'POST /api/v1/auth/password-reset/request': 'none',
   'POST /api/v1/auth/password-reset/confirm': 'none',
   'POST /api/v1/auth/login': 'none',
+  'POST /api/v1/auth/email-change/confirm': 'none',
   'POST /api/v1/auth/logout': 'optional',
 };
 

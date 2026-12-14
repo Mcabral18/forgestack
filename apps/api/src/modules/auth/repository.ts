@@ -1,6 +1,7 @@
 import { and, desc, eq, gt, inArray, isNotNull, isNull, lte, ne, or } from 'drizzle-orm';
 import type { DbExecutor } from '../../infrastructure/database/client.js';
 import {
+  emailChangeTokens,
   emailVerificationTokens,
   passwordResetTokens,
   sessions,
@@ -180,12 +181,19 @@ export async function deleteExpiredSessions(
   return rows.length;
 }
 
-// --- Single-use email tokens (verification, password reset) ----------------------------------
+// --- Single-use email tokens (verification, password reset, email change) --------------------
 
-export type EmailTokenKind = 'verification' | 'reset';
+export type EmailTokenKind = 'verification' | 'reset' | 'email_change';
 
 function tokenTable(kind: EmailTokenKind) {
-  return kind === 'verification' ? emailVerificationTokens : passwordResetTokens;
+  switch (kind) {
+    case 'verification':
+      return emailVerificationTokens;
+    case 'reset':
+      return passwordResetTokens;
+    case 'email_change':
+      return emailChangeTokens;
+  }
 }
 
 /** Marks the user's unused tokens as used, so only the newest link works (supersession). */
@@ -265,4 +273,38 @@ export async function deleteSpentTokens(
     .limit(batchSize);
   const rows = await db.delete(table).where(inArray(table.id, spent)).returning({ id: table.id });
   return rows.length;
+}
+
+/** An email change token also records the address it confirms. */
+export async function insertEmailChangeToken(
+  db: DbExecutor,
+  input: { userId: string; newEmail: string; tokenHash: Buffer; now: Date; expiresAt: Date },
+): Promise<void> {
+  await db.insert(emailChangeTokens).values({
+    userId: input.userId,
+    newEmail: input.newEmail,
+    tokenHash: input.tokenHash,
+    createdAt: input.now,
+    expiresAt: input.expiresAt,
+  });
+}
+
+/** Consumes a valid email change token (conditional UPDATE: a concurrent confirm loses). */
+export async function consumeEmailChangeToken(
+  db: DbExecutor,
+  tokenHash: Buffer,
+  now: Date,
+): Promise<{ userId: string; newEmail: string } | null> {
+  const [row] = await db
+    .update(emailChangeTokens)
+    .set({ usedAt: now })
+    .where(
+      and(
+        eq(emailChangeTokens.tokenHash, tokenHash),
+        isNull(emailChangeTokens.usedAt),
+        gt(emailChangeTokens.expiresAt, now),
+      ),
+    )
+    .returning({ userId: emailChangeTokens.userId, newEmail: emailChangeTokens.newEmail });
+  return row ?? null;
 }

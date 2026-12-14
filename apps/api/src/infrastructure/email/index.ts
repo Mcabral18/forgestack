@@ -7,6 +7,9 @@ export {
 export { createEmailTransport, type EmailMessage, type EmailTransport } from './transport.js';
 export {
   accountExistsTemplate,
+  confirmEmailChangeTemplate,
+  emailChangedTemplate,
+  emailChangeRequestedTemplate,
   escapeHtml,
   passwordChangedTemplate,
   passwordResetTemplate,

@@ -114,3 +114,20 @@ export const revokedSessionsResponseSchema = successResponseSchema(
   z.object({ revoked: z.number().int().nonnegative() }),
 );
 export type RevokedSessionsResponse = z.infer<typeof revokedSessionsResponseSchema>;
+
+// --- profile and email change (/me) --------------------------------------------------------
+
+export const updateProfileBodySchema = z
+  .object({ displayName: z.string().trim().min(1).max(DISPLAY_NAME_MAX_LENGTH) })
+  .strict();
+export type UpdateProfileBody = z.infer<typeof updateProfileBodySchema>;
+
+export const profileResponseSchema = successResponseSchema(z.object({ user: sessionUserSchema }));
+
+/** Needs a recent step-up. The answer is the same whether or not the address is taken. */
+export const requestEmailChangeBodySchema = z.object({ newEmail: emailSchema }).strict();
+export type RequestEmailChangeBody = z.infer<typeof requestEmailChangeBodySchema>;
+
+/** The token from the link sent to the new address. */
+export const confirmEmailChangeBodySchema = z.object({ token: emailTokenSchema }).strict();
+export type ConfirmEmailChangeBody = z.infer<typeof confirmEmailChangeBodySchema>;

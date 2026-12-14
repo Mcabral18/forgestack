@@ -96,6 +96,8 @@ flowchart TD
   tasks --> projects
   tasks --> users
   notifications --> users
+  projects -. "enqueue (outbox)" .-> notifications
+  tasks -. "enqueue (outbox)" .-> notifications
   dashboard --> projects
   dashboard --> tasks
   auth --> audit
@@ -112,15 +114,15 @@ flowchart TD
   end
 ```
 
-| Module          | Owns tables                                                                                   | Public API (`index.ts`) examples                                                            |
-| --------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `auth`          | `sessions`, `email_verification_tokens`, `password_reset_tokens`, `login_attempts` (optional) | `authenticateRequest(token)`, `revokeAllSessions(userId)`, `rotateSession(...)`             |
-| `users`         | `users`                                                                                       | `getUserById`, `getUsersByIds` (batch), `updateProfile`                                     |
-| `projects`      | `projects`, `project_members`                                                                 | `getMembership(userId, projectId)`, `assertProjectPermission(actor, projectId, permission)` |
-| `tasks`         | `tasks`                                                                                       | `countTasksByStatus(projectIds)` (for dashboard)                                            |
-| `notifications` | `notifications`                                                                               | `createNotification(tx, …)`                                                                 |
-| `dashboard`     | — (read model)                                                                                | —                                                                                           |
-| `audit`         | `audit_logs`                                                                                  | `record(tx, event)`                                                                         |
+| Module          | Owns tables                                                                               | Public API (`index.ts`) examples                                                            |
+| --------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `auth`          | `sessions`, `email_verification_tokens`, `password_reset_tokens`, `email_change_tokens`   | `authenticateRequest(token)`, `revokeAllSessions(userId)`, `rotateSession(...)`             |
+| `users`         | `users`                                                                                   | `getUserById`, `getUsersByIds` (batch), `updateProfile`                                     |
+| `projects`      | `projects`, `project_members`                                                             | `getMembership(userId, projectId)`, `assertProjectPermission(actor, projectId, permission)` |
+| `tasks`         | `tasks`                                                                                   | `countTasksByStatus(projectIds)` (for dashboard)                                            |
+| `notifications` | `notifications`                                                                           | `enqueueNotification(tx, event)` (an outbox job; the worker writes the row)                 |
+| `dashboard`     | — (read model: `dashboard/repository.ts` reads `projects`, `project_members` and `tasks`) | —                                                                                           |
+| `audit`         | `audit_logs`                                                                              | `record(tx, event)`                                                                         |
 
 Rules (from [STACK.md §6.1](../STACK.md#61-module-boundaries-api)): modules talk only through `index.ts`, there are no cycles, infrastructure never imports modules, and cross-module side effects go through the outbox.
 
@@ -464,6 +466,10 @@ Handlers must be **idempotent** because delivery is at-least-once. Done rows are
 - Each handler has a 30 s budget inside a 60 s lease. Attempts back off exponentially from 5 s (±20 % jitter, capped at 1 h); after 8 attempts the job is `dead`.
 - On shutdown the worker aborts the handler in progress and returns unstarted jobs to the queue without counting an attempt.
 - In staging the worker runs inside the API process ([ADR 0001](adr/0001-in-process-outbox-worker-in-staging.md)).
+
+**Notifications (Phase 4c).** Producers call `enqueueNotification(tx, event)` in their own transaction: adding a member (`project.member_added`) and assigning a task to someone else, at creation or by reassignment (`task.assigned`; assigning yourself notifies nobody). The job carries a random `eventId` and a snapshot of names (project, task title, actor); the `notifications.create` handler inserts the row with `ON CONFLICT (event_id, user_id) DO NOTHING`, so a redelivered job adds nothing. A recipient whose account is gone is skipped. The API under `/api/v1/notifications` is keyed by the session's user id only: the feed (keyset on created_at, id; `?unread=true`), `/unread-count` (counted up to 1000 on the partial unread index), `POST /:id/read` (idempotent; another user's id → 404) and `POST /read-all`.
+
+**Dashboard (Phase 4c).** `GET /api/v1/dashboard` returns task counts by status for the caller's 20 most recent active projects (one grouped query), and the caller's open tasks (`todo`, `in_progress`) and overdue ones (due before today, UTC) across their active projects: 10 items each, soonest due first, with totals counted up to 1000. Six bounded queries, uncached until measurements justify a cache. Assigned tasks need no membership join: the assignee foreign key guarantees membership.
 
 ---
 

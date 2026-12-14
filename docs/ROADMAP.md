@@ -189,8 +189,8 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 > | PR  | Scope                                                                                                                                                   | Status             |
 > | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
 > | 4a  | `projects` and `project_members`, deny-by-default route authentication, `policies.ts`, projects CRUD + archive, members, ownership transfer, IDOR tests | ✅ Merged (PR #15) |
-> | 4b  | `tasks`: CRUD, optimistic concurrency, assignee validation, filters, sort, full-text search, keyset pagination                                          | 🟡 In review       |
-> | 4c  | Notifications (via outbox), dashboard, profile (display name, email change with step-up)                                                                | 📋                 |
+> | 4b  | `tasks`: CRUD, optimistic concurrency, assignee validation, filters, sort, full-text search, keyset pagination                                          | ✅ Merged (PR #16) |
+> | 4c  | Notifications (via outbox), dashboard, profile (display name, email change with step-up)                                                                | 🟡 In review       |
 > | 4d  | Admin: user list, audit log viewer                                                                                                                      | 📋                 |
 > | 4e  | Frontend: projects, members                                                                                                                             | 📋                 |
 > | 4f  | Frontend: tasks, notifications, dashboard, admin                                                                                                        | 📋                 |
@@ -212,11 +212,11 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 
 **Acceptance criteria**
 
-- [ ] **IDOR matrix test** passes for every project/task/member/notification endpoint × every role (including non-member → 404). Projects, members and tasks ✅ (4a, 4b: `test/integration/projects.int.test.ts`, `tasks.int.test.ts`, `policies.test.ts` in both modules); notifications pending (4c).
+- [x] **IDOR matrix test** passes for every project/task/member/notification endpoint × every role (including non-member → 404). Evidence: `test/integration/projects.int.test.ts`, `tasks.int.test.ts`, `notifications.int.test.ts` (another user's notification → 404), `policies.test.ts` in projects and tasks. Admin endpoints (4d) are covered by their own role check.
 - [ ] Mass assignment attempts rejected (strict schemas) (tests). Projects and tasks ✅ (4a, 4b; `packages/shared/src/tasks.test.ts`).
 - [x] The last owner cannot be removed or demoted. Admins cannot grant `owner` (tests). Evidence: `projects.int.test.ts` → "roles", "members", "keeps exactly one owner when two transfers race".
 - [x] Concurrent edits: a stale `version` → 409 (test). Evidence: `projects.int.test.ts`, `tasks.int.test.ts` → "optimistic concurrency".
-- [ ] Every list endpoint enforces `limit ≤ 100` and returns `nextCursor`/`hasMore`. Paging through a seeded list returns every row exactly once, with no duplicates or gaps, even with inserts between pages (test). Projects, members and tasks ✅ (tasks: every sort order at page sizes 1, 2, 3 and 100, and an insert between pages, in `tasks.int.test.ts`); notifications and admin lists pending.
+- [ ] Every list endpoint enforces `limit ≤ 100` and returns `nextCursor`/`hasMore`. Paging through a seeded list returns every row exactly once, with no duplicates or gaps, even with inserts between pages (test). Projects, members, tasks and notifications ✅ (tasks: every sort order at page sizes 1, 2, 3 and 100, and an insert between pages, in `tasks.int.test.ts`); admin lists pending (4d).
 - [x] No N+1: task list with assignee names executes a bounded number of queries regardless of page size (query-count test). Evidence: `tasks.int.test.ts` → "no N+1" (2 queries for 2 or 30 rows).
 - [ ] Stored XSS payloads render as text in the UI (component test).
 - [ ] OpenAPI documents every endpoint with auth requirements and error responses.

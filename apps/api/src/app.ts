@@ -17,6 +17,8 @@ import { createDatabase, type Database } from './infrastructure/database/client.
 import { buildLoggerOptions, REDACT_PATHS } from './infrastructure/logging/logger.js';
 import { createRedis, type RedisConnection } from './infrastructure/redis/client.js';
 import { accountRoutes, authRoutes, createAuth, STEP_UP_WINDOW_MS } from './modules/auth/index.js';
+import { createDashboardService, dashboardRoutes } from './modules/dashboard/index.js';
+import { createNotificationService, notificationRoutes } from './modules/notifications/index.js';
 import { createProjectService, projectRoutes } from './modules/projects/index.js';
 import { systemRoutes } from './modules/system/index.js';
 import { createTaskService, taskRoutes } from './modules/tasks/index.js';
@@ -250,6 +252,14 @@ export function buildApp({
       projects: createProjectService({ db, clock }),
     });
     void app.register(taskRoutes, { prefix: '/api/v1', tasks: createTaskService({ db, clock }) });
+    void app.register(notificationRoutes, {
+      prefix: '/api/v1/notifications',
+      notifications: createNotificationService({ db, clock }),
+    });
+    void app.register(dashboardRoutes, {
+      prefix: '/api/v1/dashboard',
+      dashboard: createDashboardService({ db, clock }),
+    });
   }
 
   return app;

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Db } from '../../infrastructure/database/client.js';
 import {
+  confirmEmailChangeTemplate,
   passwordResetTemplate,
   verifyEmailTemplate,
   type EmailTransport,
@@ -9,15 +10,23 @@ import {
 import { PermanentJobError, type OutboxHandlers } from '../../infrastructure/outbox/index.js';
 import type { Clock } from '../../shared/clock.js';
 import { generateToken, sha256 } from '../../shared/crypto.js';
-import { findUserById } from '../users/index.js';
-import { insertToken, supersedeTokens, type EmailTokenKind } from './repository.js';
+import { findUserByEmailForAuth, findUserById } from '../users/index.js';
+import {
+  insertEmailChangeToken,
+  insertToken,
+  supersedeTokens,
+  type EmailTokenKind,
+} from './repository.js';
 
 export const SEND_VERIFICATION_EMAIL_JOB = 'auth.send-verification-email';
 export const VERIFICATION_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
 export const SEND_PASSWORD_RESET_EMAIL_JOB = 'auth.send-password-reset-email';
 export const PASSWORD_RESET_TOKEN_TTL_MS = 30 * 60 * 1000;
+export const SEND_EMAIL_CHANGE_JOB = 'auth.send-email-change';
+export const EMAIL_CHANGE_TOKEN_TTL_MS = 60 * 60 * 1000;
 
 const userJobPayload = z.object({ userId: z.uuid() });
+const emailChangeJobPayload = z.object({ userId: z.uuid(), newEmail: z.email().max(254) });
 
 /**
  * Builds a link whose token is in the URL fragment: browsers never send the fragment to a
@@ -79,6 +88,38 @@ export function createAuthEmailHandlers(deps: {
           link: emailLink(appOrigin, '/verify-email', token),
         }),
       );
+    },
+
+    /** The confirmation link goes to the NEW address; opening it applies the change. */
+    async [SEND_EMAIL_CHANGE_JOB](rawPayload) {
+      const parsed = emailChangeJobPayload.safeParse(rawPayload);
+      if (!parsed.success) throw new PermanentJobError('Invalid email change payload');
+      const { userId, newEmail } = parsed.data;
+
+      const user = await findUserById(db, userId);
+      if (!user || user.status !== 'active' || user.email === newEmail) return;
+      // Taken since the request: a link would only fail later.
+      if (await findUserByEmailForAuth(db, newEmail)) return;
+
+      const token = generateToken();
+      const now = clock();
+      await db.transaction(async (tx) => {
+        await supersedeTokens(tx, 'email_change', user.id, now);
+        await insertEmailChangeToken(tx, {
+          userId: user.id,
+          newEmail,
+          tokenHash: sha256(token),
+          now,
+          expiresAt: new Date(now.getTime() + EMAIL_CHANGE_TOKEN_TTL_MS),
+        });
+      });
+      await transport.send({
+        to: newEmail,
+        ...confirmEmailChangeTemplate({
+          displayName: user.displayName,
+          link: emailLink(appOrigin, '/confirm-email-change', token),
+        }),
+      });
     },
 
     async [SEND_PASSWORD_RESET_EMAIL_JOB](rawPayload) {

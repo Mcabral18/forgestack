@@ -27,7 +27,11 @@ export type TaskSummaryRow = {
 export type TaskRow = TaskSummaryRow & { description: string; createdBy: string | null };
 
 /** A task as one member sees it: the row, their role and the project's status. */
-export type MemberTaskRow = TaskRow & { role: ProjectRole; projectStatus: ProjectStatus };
+export type MemberTaskRow = TaskRow & {
+  role: ProjectRole;
+  projectStatus: ProjectStatus;
+  projectName: string;
+};
 
 const summaryColumns = {
   id: tasks.id,
@@ -59,6 +63,7 @@ export async function selectTaskForMember(
       createdBy: tasks.createdBy,
       role: projectMembers.role,
       projectStatus: projects.status,
+      projectName: projects.name,
     })
     .from(tasks)
     .innerJoin(

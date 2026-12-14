@@ -1,7 +1,13 @@
 import { z } from 'zod';
 import type { OutboxHandler, OutboxJob } from '../outbox/index.js';
 import { PermanentJobError } from '../outbox/index.js';
-import { accountExistsTemplate, passwordChangedTemplate, type RenderedEmail } from './templates.js';
+import {
+  accountExistsTemplate,
+  emailChangedTemplate,
+  emailChangeRequestedTemplate,
+  passwordChangedTemplate,
+  type RenderedEmail,
+} from './templates.js';
 import type { EmailTransport } from './transport.js';
 
 export const SEND_EMAIL_JOB = 'email.send';
@@ -18,6 +24,17 @@ const sendEmailPayloadSchema = z.discriminatedUnion('template', [
   }),
   z.object({
     template: z.literal('account-exists'),
+    to: z.email().max(254),
+    displayName: z.string().min(1).max(100),
+  }),
+  z.object({
+    template: z.literal('email-change-requested'),
+    to: z.email().max(254),
+    displayName: z.string().min(1).max(100),
+    newEmail: z.email().max(254),
+  }),
+  z.object({
+    template: z.literal('email-changed'),
     to: z.email().max(254),
     displayName: z.string().min(1).max(100),
   }),
@@ -39,6 +56,13 @@ function renderTemplate(payload: SendEmailPayload, appOrigin: string): RenderedE
         displayName: payload.displayName,
         link: new URL('/forgot-password', appOrigin).href,
       });
+    case 'email-change-requested':
+      return emailChangeRequestedTemplate({
+        displayName: payload.displayName,
+        newEmail: payload.newEmail,
+      });
+    case 'email-changed':
+      return emailChangedTemplate({ displayName: payload.displayName });
   }
 }
 
