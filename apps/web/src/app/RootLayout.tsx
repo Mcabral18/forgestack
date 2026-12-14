@@ -34,6 +34,9 @@ function SessionNav() {
 
   return (
     <div className="ml-auto flex items-center gap-2">
+      <NavLink to="/projects" className={navLinkClass}>
+        Projects
+      </NavLink>
       <NavLink to="/account" className={navLinkClass}>
         {user.displayName}
       </NavLink>

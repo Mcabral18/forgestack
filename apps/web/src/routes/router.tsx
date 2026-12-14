@@ -4,6 +4,7 @@ import { RootLayout } from '../app/RootLayout';
 import { RouteError } from '../app/RouteError';
 import { sessionQuery } from '../features/auth/api';
 import { authRoutes } from '../features/auth/routes';
+import { projectRoutes } from '../features/projects/routes';
 import { systemRoutes } from '../features/system/routes';
 import { HomePage } from './HomePage';
 
@@ -22,6 +23,7 @@ export function createRouter(queryClient: QueryClient) {
         { index: true, Component: HomePage },
         ...systemRoutes(queryClient),
         ...authRoutes(queryClient),
+        ...projectRoutes(queryClient),
       ],
     },
   ]);

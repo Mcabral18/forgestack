@@ -191,8 +191,8 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 > | 4a  | `projects` and `project_members`, deny-by-default route authentication, `policies.ts`, projects CRUD + archive, members, ownership transfer, IDOR tests | ✅ Merged (PR #15) |
 > | 4b  | `tasks`: CRUD, optimistic concurrency, assignee validation, filters, sort, full-text search, keyset pagination                                          | ✅ Merged (PR #16) |
 > | 4c  | Notifications (via outbox), dashboard, profile (display name, email change with step-up)                                                                | ✅ Merged (PR #17) |
-> | 4d  | Admin: user list, audit log viewer                                                                                                                      | 🟡 In review       |
-> | 4e  | Frontend: projects, members                                                                                                                             | 📋                 |
+> | 4d  | Admin: user list, audit log viewer                                                                                                                      | ✅ Merged (PR #18) |
+> | 4e  | Frontend: projects, members                                                                                                                             | 🟡 In review       |
 > | 4f  | Frontend: tasks, notifications, dashboard, admin                                                                                                        | 📋                 |
 
 **Goal:** projects, members, tasks, notifications and dashboard with correct RBAC.
@@ -218,7 +218,7 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 - [x] Concurrent edits: a stale `version` → 409 (test). Evidence: `projects.int.test.ts`, `tasks.int.test.ts` → "optimistic concurrency".
 - [x] Every list endpoint enforces `limit ≤ 100` and returns `nextCursor`/`hasMore`. Paging through a seeded list returns every row exactly once, with no duplicates or gaps, even with inserts between pages (test). Evidence: `projects.int.test.ts`, `tasks.int.test.ts` (every sort order at page sizes 1, 2, 3 and 100, and an insert between pages), `notifications.int.test.ts`, `admin.int.test.ts` (users and audit log, page size 1 vs 100).
 - [x] No N+1: task list with assignee names executes a bounded number of queries regardless of page size (query-count test). Evidence: `tasks.int.test.ts` → "no N+1" (2 queries for 2 or 30 rows).
-- [ ] Stored XSS payloads render as text in the UI (component test).
+- [ ] Stored XSS payloads render as text in the UI (component test). Projects and members ✅ (4e; `apps/web/src/features/projects/projects-pages.test.tsx`); tasks and notifications in 4f.
 - [ ] OpenAPI documents every endpoint with auth requirements and error responses.
 
 **Exercises**
