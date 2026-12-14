@@ -14,7 +14,7 @@ const relax = (rules: readonly LimitRule[]): LimitRule[] =>
 export function relaxedRateLimits(): RateLimitPolicy {
   const p = RATE_LIMIT_POLICY;
   return {
-    global: { ...p.global, max: p.global.max * 1000 },
+    global: { ...p.global, max: p.global.max * 1000, namespace: 'rl:relaxed-global:' },
     login: relax(p.login),
     register: relax(p.register),
     resendVerification: relax(p.resendVerification),
