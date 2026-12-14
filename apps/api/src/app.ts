@@ -16,7 +16,8 @@ import type { Config } from './config/env.js';
 import { createDatabase, type Database } from './infrastructure/database/client.js';
 import { buildLoggerOptions, REDACT_PATHS } from './infrastructure/logging/logger.js';
 import { createRedis, type RedisConnection } from './infrastructure/redis/client.js';
-import { accountRoutes, authRoutes, createAuth } from './modules/auth/index.js';
+import { accountRoutes, authRoutes, createAuth, STEP_UP_WINDOW_MS } from './modules/auth/index.js';
+import { createProjectService, projectRoutes } from './modules/projects/index.js';
 import { systemRoutes } from './modules/system/index.js';
 import { createOutbox, type RunningOutbox } from './outbox-handlers.js';
 import { authenticatePlugin } from './plugins/authenticate.js';
@@ -222,6 +223,8 @@ export function buildApp({
       clearCookieOptions: auth.clearCookieOptions,
       resolveSession: (token) => auth.sessions.resolve(token),
       writeLimits: rateLimitPolicy.userWrites,
+      clock,
+      stepUpWindowMs: STEP_UP_WINDOW_MS,
     });
     const cookieSettings = {
       cookieName: auth.cookieName,
@@ -240,6 +243,10 @@ export function buildApp({
       account: auth.account,
       limits: rateLimitPolicy,
       ...cookieSettings,
+    });
+    void app.register(projectRoutes, {
+      prefix: '/api/v1/projects',
+      projects: createProjectService({ db, clock }),
     });
   }
 

@@ -28,7 +28,12 @@ export type LimitRule = {
 
 export type RateLimitPolicy = {
   /** Every route except health, per client IP. Fails open. */
-  global: { max: number; windowMs: number };
+  global: {
+    max: number;
+    windowMs: number;
+    /** Redis key prefix of the global counters (default `rl:`). Tests use their own. */
+    namespace?: string;
+  };
   login: readonly LimitRule[];
   register: readonly LimitRule[];
   resendVerification: readonly LimitRule[];
@@ -136,7 +141,7 @@ export const rateLimitPlugin = fp<RateLimitPluginOptions>(
       max: options.global.max,
       timeWindow: options.global.windowMs,
       ...(options.redis ? { redis: options.redis } : {}),
-      nameSpace: 'rl:',
+      nameSpace: options.global.namespace ?? 'rl:',
       skipOnError: true,
       // Health checks run every few seconds and must never be throttled (or spend Redis calls).
       allowList: (request) => request.url.startsWith('/health/'),

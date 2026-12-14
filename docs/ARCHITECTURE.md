@@ -135,14 +135,17 @@ Fastify lifecycle hooks, in order, for an authenticated state-changing request s
  2. onRequest   request-context: assign reqId, start timer, OTel span already active (@fastify/otel)
  3. onRequest   rate-limit: global per-IP check (Redis)                 → 429
  4. onRequest   under-pressure: event-loop/heap check                   → 503
- 5. onRequest   authenticate: read cookie → sha256 → Redis sess:* → (miss) Postgres
-                → attach request.auth = { userId, sessionId, role, csrfHash }   → 401
- 6. onRequest   csrf: method ∉ {GET,HEAD,OPTIONS} → check Sec-Fetch-Site/Origin,
-                compare X-CSRF-Token with session csrfHash (timing-safe)        → 403
+ 5. onRequest   csrf (global): method ∉ {GET,HEAD,OPTIONS} → check Sec-Fetch-Site/Origin → 403
+ 6. onRequest   authenticate (route hook, added to every /api/v1 route unless config.auth
+                is 'none' | 'optional'): read cookie → sha256 → Redis sess:* → (miss) Postgres
+                → attach request.session = { id, userId, role, csrfHash, … }    → 401
+                → unsafe method: compare X-CSRF-Token with csrfHash (timing-safe) → 403
+                → per-user write limit                                         → 429
+                Runs before body parsing, so an anonymous caller never reaches validation.
  7. preParsing  body size limit (bodyLimit)                              → 413
  8. preValidation  content-type must be application/json                → 415
  9. validation  Zod: params, querystring, body                           → 400
-10. preHandler  route-level permission declaration (coarse, e.g. auth: 'required')
+10. preHandler  route-level extras, e.g. requireStepUp (403 REAUTH_REQUIRED) on project delete
 11. handler     → service.updateTask(actor, taskId, input)
                   BEGIN
                     SELECT … FROM tasks t JOIN project_members m
@@ -293,8 +296,12 @@ Two layers:
 
 Implementation:
 
-- `policies.ts` holds pure functions (`can(actor, action, resourceCtx)`), which are unit-testable as a matrix.
-- Data access is always **scoped**: queries join `project_members` on the actor. An absent membership yields **404**, not 403.
+- **Authentication is deny-by-default** (`plugins/authenticate.ts`): every route under `/api/v1` registered after the plugin gets `authenticate` as its first `onRequest` hook, unless it declares `config: { auth: 'none' }` (public) or `'optional'` (the handler checks itself). The plugin records each route's requirement in `app.routeAuth`, and `test/integration/route-auth.int.test.ts` compares the public ones with a reviewed list and calls every other route anonymously (401).
+- `modules/projects/policies.ts` holds pure functions: `can(role, action)` for the matrix above and `canManageMember(actor, target, newRole?)` for "≤ own role" (the owner is never managed; ownership moves only by transfer). Both are unit-tested as a full matrix.
+- Data access is always **scoped**: queries join `project_members` on the actor. An absent membership yields **404**, not 403. Check order in the service: membership (404) → permission (403) → archived (422) → target member (404) → business rules (422/409).
+- Membership changes run in a transaction that first row-locks the project (`SELECT … FOR UPDATE` in its own statement), then re-reads the actor's membership with a fresh snapshot. Concurrent transfers therefore serialize: the second one sees that its actor is no longer the owner (403).
+- An archived project is read-only (422 `BUSINESS_RULE_VIOLATION`) except for restore, delete and leaving. Project writes carry the `version` the client last saw (409 `VERSION_CONFLICT` when stale). Deleting a project needs a recent step-up (`app.requireStepUp`, 10 min).
+- Project endpoints (Phase 4a), under `/api/v1/projects`: `POST /`, `GET /` (mine, by status, keyset on id), `GET|PATCH|DELETE /:projectId`, `POST /:projectId/archive|restore|transfer-ownership`, `GET|POST /:projectId/members` (keyset on join time + user id; emails only for owners and admins), `PATCH|DELETE /:projectId/members/:userId` (a member can remove themselves to leave; the owner cannot).
 - Invariants are enforced in the DB as well as in code: exactly one `owner` per project (partial unique index `WHERE role='owner'`), and the assignee must be a member (checked in the service inside the transaction).
 
 ---

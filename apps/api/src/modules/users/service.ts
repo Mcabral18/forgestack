@@ -49,3 +49,17 @@ export function setPasswordHash(
 export function findUserByIdForAuth(db: DbExecutor, id: string): Promise<UserWithPassword | null> {
   return selectUserWithPasswordById(db, id);
 }
+
+/**
+ * A verified, active account by normalized email, without the password hash. Used to add
+ * members to a project; unverified or blocked accounts are treated as absent.
+ */
+export async function findActiveUserByEmail(
+  db: DbExecutor,
+  email: string,
+): Promise<UserRecord | null> {
+  const user = await selectUserByEmail(db, email);
+  if (!user || user.status !== 'active' || !user.emailVerifiedAt) return null;
+  const { passwordHash: _passwordHash, ...record } = user;
+  return record;
+}

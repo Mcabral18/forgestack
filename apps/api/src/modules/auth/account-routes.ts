@@ -41,7 +41,6 @@ export const accountRoutes: FastifyPluginCallbackZod<AccountRoutesOptions> = (
 ) => {
   const { account, cookieName, cookieOptions, clearCookieOptions, limits } = options;
 
-  app.addHook('preHandler', app.authenticate);
   app.addHook('onSend', (_request, reply, payload, next) => {
     void reply.header('cache-control', 'no-store');
     next(null, payload);

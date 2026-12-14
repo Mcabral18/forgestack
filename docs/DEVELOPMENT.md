@@ -32,22 +32,23 @@
 
 ## What exists today
 
-| Area                                                                                                            | State                              |
-| --------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| Monorepo, tooling, lint/format/typecheck                                                                        | ✅                                 |
-| API skeleton: config, logging, error envelope, health, graceful shutdown, `GET /api/v1/meta`                    | ✅                                 |
-| Database: least-privilege roles, first migration (`app.users`)                                                  | ✅                                 |
-| Redis client; rate-limit counters (no caching yet)                                                              | ✅                                 |
-| Web skeleton: router, TanStack Query, API client, `/status` page                                                | ✅                                 |
-| CI (GitHub Actions), API Docker image, staging auto-deploy                                                      | ✅                                 |
-| Auth foundations (Phase 2a): auth tables, Argon2id hasher, outbox worker + email, audit log                     | ✅                                 |
-| Auth API part 1 (Phase 2b): register, verify email, login, logout, session + CSRF token                         | ✅                                 |
-| Auth API part 2 (Phase 2c): password reset, password change, step-up, sessions list/revoke, daily cleanup       | ✅                                 |
-| Auth pages (Phase 2d): login, register, verify email, forgot/reset password, account + sessions, route guard    | ✅                                 |
-| Staging email (Phase 2e): Resend SMTP, outbox worker inside the API on Render                                   | ✅                                 |
-| CSRF enforcement (Phase 3a): Origin / Fetch Metadata on writes, token on authenticated writes                   | ✅                                 |
-| Rate limiting (Phase 3b): global per IP, auth routes per IP / account / user, fail-closed on Redis errors       | 🟡 in review                       |
-| Password reset/change, session management, auth pages, authorization, business features, caching, OpenTelemetry | 📋 Not yet ([ROADMAP](ROADMAP.md)) |
+| Area                                                                                                                              | State                              |
+| --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| Monorepo, tooling, lint/format/typecheck                                                                                          | ✅                                 |
+| API skeleton: config, logging, error envelope, health, graceful shutdown, `GET /api/v1/meta`                                      | ✅                                 |
+| Database: least-privilege roles, first migration (`app.users`)                                                                    | ✅                                 |
+| Redis client; rate-limit counters (no caching yet)                                                                                | ✅                                 |
+| Web skeleton: router, TanStack Query, API client, `/status` page                                                                  | ✅                                 |
+| CI (GitHub Actions), API Docker image, staging auto-deploy                                                                        | ✅                                 |
+| Auth foundations (Phase 2a): auth tables, Argon2id hasher, outbox worker + email, audit log                                       | ✅                                 |
+| Auth API part 1 (Phase 2b): register, verify email, login, logout, session + CSRF token                                           | ✅                                 |
+| Auth API part 2 (Phase 2c): password reset, password change, step-up, sessions list/revoke, daily cleanup                         | ✅                                 |
+| Auth pages (Phase 2d): login, register, verify email, forgot/reset password, account + sessions, route guard                      | ✅                                 |
+| Staging email (Phase 2e): Resend SMTP, outbox worker inside the API on Render                                                     | ✅                                 |
+| CSRF enforcement (Phase 3a): Origin / Fetch Metadata on writes, token on authenticated writes                                     | ✅                                 |
+| Rate limiting (Phase 3b): global per IP, auth routes per IP / account / user, fail-closed on Redis errors                         | ✅                                 |
+| Projects and members (Phase 4a): deny-by-default route authentication, `policies.ts`, CRUD + archive, members, ownership transfer | 🟡 in review                       |
+| Tasks, notifications, dashboard, admin, project pages in the SPA, caching, OpenTelemetry                                          | 📋 Not yet ([ROADMAP](ROADMAP.md)) |
 
 Live staging: web <https://forgestack-gilt.vercel.app> · API <https://forgestack-api.onrender.com>.
 

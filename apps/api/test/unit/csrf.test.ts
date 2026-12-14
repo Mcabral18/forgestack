@@ -115,6 +115,8 @@ describe('CSRF layer 3 in authenticate (synchronizer token)', () => {
     await app.register(authenticatePlugin, {
       cookieName: 'fs_sid',
       clearCookieOptions: { path: '/' },
+      clock: () => new Date(),
+      stepUpWindowMs: 600_000,
       resolveSession: (token) =>
         Promise.resolve(
           token === SESSION_TOKEN
