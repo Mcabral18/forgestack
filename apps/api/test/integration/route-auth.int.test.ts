@@ -41,7 +41,7 @@ describe('route authentication table', () => {
   });
 
   it('covers the project routes', () => {
-    expect(app.routeAuth.get('GET /api/v1/projects/')).toBe('required');
+    expect(app.routeAuth.get('GET /api/v1/projects')).toBe('required');
     expect(app.routeAuth.get('DELETE /api/v1/projects/:projectId')).toBe('required');
   });
 
