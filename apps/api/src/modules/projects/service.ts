@@ -6,6 +6,8 @@ import type {
   PaginationMeta,
   PaginationQuery,
   Project,
+  ProjectRole,
+  ProjectStatus,
   ProjectMember,
   UpdateProjectBody,
 } from '@forgestack/shared';
@@ -75,6 +77,22 @@ function toMember(row: MemberRow, showEmail: boolean): ProjectMember {
     role: row.role,
     joinedAt: row.joinedAt.toISOString(),
   };
+}
+
+/** A user's role in a project and the project's status, for modules that live inside projects. */
+export type ProjectMembership = { projectId: string; role: ProjectRole; status: ProjectStatus };
+
+/**
+ * Public lookup for other modules (tasks): the user's membership, or null when the user is not
+ * a member or the project does not exist. Pass the transaction to read inside it.
+ */
+export async function findProjectMembership(
+  executor: DbExecutor,
+  projectId: string,
+  userId: string,
+): Promise<ProjectMembership | null> {
+  const row = await selectProjectForMember(executor, projectId, userId);
+  return row ? { projectId: row.id, role: row.role, status: row.status } : null;
 }
 
 export type ProjectService = ReturnType<typeof createProjectService>;

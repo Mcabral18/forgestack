@@ -186,14 +186,14 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 
 > **Status:** in progress. Split into PRs:
 >
-> | PR  | Scope                                                                                                                                                   | Status       |
-> | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-> | 4a  | `projects` and `project_members`, deny-by-default route authentication, `policies.ts`, projects CRUD + archive, members, ownership transfer, IDOR tests | 🟡 In review |
-> | 4b  | `tasks`: CRUD, optimistic concurrency, assignee validation, filters, sort, full-text search, keyset pagination                                          | 📋           |
-> | 4c  | Notifications (via outbox), dashboard, profile (display name, email change with step-up)                                                                | 📋           |
-> | 4d  | Admin: user list, audit log viewer                                                                                                                      | 📋           |
-> | 4e  | Frontend: projects, members                                                                                                                             | 📋           |
-> | 4f  | Frontend: tasks, notifications, dashboard, admin                                                                                                        | 📋           |
+> | PR  | Scope                                                                                                                                                   | Status             |
+> | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+> | 4a  | `projects` and `project_members`, deny-by-default route authentication, `policies.ts`, projects CRUD + archive, members, ownership transfer, IDOR tests | ✅ Merged (PR #15) |
+> | 4b  | `tasks`: CRUD, optimistic concurrency, assignee validation, filters, sort, full-text search, keyset pagination                                          | 🟡 In review       |
+> | 4c  | Notifications (via outbox), dashboard, profile (display name, email change with step-up)                                                                | 📋                 |
+> | 4d  | Admin: user list, audit log viewer                                                                                                                      | 📋                 |
+> | 4e  | Frontend: projects, members                                                                                                                             | 📋                 |
+> | 4f  | Frontend: tasks, notifications, dashboard, admin                                                                                                        | 📋                 |
 
 **Goal:** projects, members, tasks, notifications and dashboard with correct RBAC.
 
@@ -212,12 +212,12 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 
 **Acceptance criteria**
 
-- [ ] **IDOR matrix test** passes for every project/task/member/notification endpoint × every role (including non-member → 404). Projects and members ✅ (4a: `test/integration/projects.int.test.ts`, `src/modules/projects/policies.test.ts`); tasks and notifications pending.
-- [ ] Mass assignment attempts rejected (strict schemas) (tests). Projects ✅ (4a).
+- [ ] **IDOR matrix test** passes for every project/task/member/notification endpoint × every role (including non-member → 404). Projects, members and tasks ✅ (4a, 4b: `test/integration/projects.int.test.ts`, `tasks.int.test.ts`, `policies.test.ts` in both modules); notifications pending (4c).
+- [ ] Mass assignment attempts rejected (strict schemas) (tests). Projects and tasks ✅ (4a, 4b; `packages/shared/src/tasks.test.ts`).
 - [x] The last owner cannot be removed or demoted. Admins cannot grant `owner` (tests). Evidence: `projects.int.test.ts` → "roles", "members", "keeps exactly one owner when two transfers race".
-- [ ] Concurrent edits: a stale `version` → 409 (test). Projects ✅ (4a); tasks pending.
-- [ ] Every list endpoint enforces `limit ≤ 100` and returns `nextCursor`/`hasMore`. Paging through a seeded list returns every row exactly once, with no duplicates or gaps, even with inserts between pages (test).
-- [ ] No N+1: task list with assignee names executes a bounded number of queries regardless of page size (query-count test).
+- [x] Concurrent edits: a stale `version` → 409 (test). Evidence: `projects.int.test.ts`, `tasks.int.test.ts` → "optimistic concurrency".
+- [ ] Every list endpoint enforces `limit ≤ 100` and returns `nextCursor`/`hasMore`. Paging through a seeded list returns every row exactly once, with no duplicates or gaps, even with inserts between pages (test). Projects, members and tasks ✅ (tasks: every sort order at page sizes 1, 2, 3 and 100, and an insert between pages, in `tasks.int.test.ts`); notifications and admin lists pending.
+- [x] No N+1: task list with assignee names executes a bounded number of queries regardless of page size (query-count test). Evidence: `tasks.int.test.ts` → "no N+1" (2 queries for 2 or 30 rows).
 - [ ] Stored XSS payloads render as text in the UI (component test).
 - [ ] OpenAPI documents every endpoint with auth requirements and error responses.
 

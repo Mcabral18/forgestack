@@ -301,6 +301,9 @@ Implementation:
 - Data access is always **scoped**: queries join `project_members` on the actor. An absent membership yields **404**, not 403. Check order in the service: membership (404) → permission (403) → archived (422) → target member (404) → business rules (422/409).
 - Membership changes run in a transaction that first row-locks the project (`SELECT … FOR UPDATE` in its own statement), then re-reads the actor's membership with a fresh snapshot. Concurrent transfers therefore serialize: the second one sees that its actor is no longer the owner (403).
 - An archived project is read-only (422 `BUSINESS_RULE_VIOLATION`) except for restore, delete and leaving. Project writes carry the `version` the client last saw (409 `VERSION_CONFLICT` when stale). Deleting a project needs a recent step-up (`app.requireStepUp`, 10 min).
+- Task endpoints (Phase 4b): `GET|POST /api/v1/projects/:projectId/tasks`, `GET|PATCH|DELETE /api/v1/tasks/:taskId`. Members, admins and owners create and edit any task; viewers read; members delete only the tasks they created. The single-task read joins `project_members` on the caller, so it is the only path to a task.
+- The assignee must be a member of the project, enforced in the database by a composite foreign key `(project_id, assignee_id) → project_members (project_id, user_id) ON DELETE SET NULL (assignee_id)`: a member who leaves is unassigned from that project's tasks automatically. The service checks first to answer 422 rather than a constraint error, and maps a lost race (FK violation) to the same 422.
+- Task list: filters `status` (comma list), `assigneeId` (or `none`), `priority`, `dueFrom`/`dueTo`, `q` (`websearch_to_tsquery('simple', …)` on the generated `search` column, GIN index); `sort` ∈ `-createdAt` (default), `createdAt`, `dueDate`, `-dueDate`, `priority`, `-priority`, mapped to fixed SQL. Keyset pagination on (sort value, id) with row comparisons; tasks without a due date come last in both due-date orders. The cursor carries its sort order and is rejected (400 `INVALID_CURSOR`) under another one. List items omit the description; the assignee's name comes from the same query (no N+1).
 - Project endpoints (Phase 4a), under `/api/v1/projects`: `POST /`, `GET /` (mine, by status, keyset on id), `GET|PATCH|DELETE /:projectId`, `POST /:projectId/archive|restore|transfer-ownership`, `GET|POST /:projectId/members` (keyset on join time + user id; emails only for owners and admins), `PATCH|DELETE /:projectId/members/:userId` (a member can remove themselves to leave; the owner cannot).
 - Invariants are enforced in the DB as well as in code: exactly one `owner` per project (partial unique index `WHERE role='owner'`), and the assignee must be a member (checked in the service inside the transaction).
 
@@ -383,7 +386,7 @@ erDiagram
     text status "todo|in_progress|done|cancelled"
     smallint priority "0-3"
     uuid assignee_id FK "nullable"
-    uuid created_by FK
+    uuid created_by FK "nullable, SET NULL"
     date due_date
     int version
     tsvector search "generated"

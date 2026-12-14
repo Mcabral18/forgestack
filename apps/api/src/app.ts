@@ -19,6 +19,7 @@ import { createRedis, type RedisConnection } from './infrastructure/redis/client
 import { accountRoutes, authRoutes, createAuth, STEP_UP_WINDOW_MS } from './modules/auth/index.js';
 import { createProjectService, projectRoutes } from './modules/projects/index.js';
 import { systemRoutes } from './modules/system/index.js';
+import { createTaskService, taskRoutes } from './modules/tasks/index.js';
 import { createOutbox, type RunningOutbox } from './outbox-handlers.js';
 import { authenticatePlugin } from './plugins/authenticate.js';
 import { csrfPlugin } from './plugins/csrf.js';
@@ -248,6 +249,7 @@ export function buildApp({
       prefix: '/api/v1/projects',
       projects: createProjectService({ db, clock }),
     });
+    void app.register(taskRoutes, { prefix: '/api/v1', tasks: createTaskService({ db, clock }) });
   }
 
   return app;
