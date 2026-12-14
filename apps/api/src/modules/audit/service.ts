@@ -18,6 +18,15 @@ export const AUDIT_ACTIONS = [
   'auth.reauthenticate',
   'auth.reauthenticate.failure',
   'admin.user.bootstrap',
+  'project.create',
+  'project.update',
+  'project.archive',
+  'project.restore',
+  'project.delete',
+  'project.member.add',
+  'project.member.role_change',
+  'project.member.remove',
+  'project.ownership.transfer',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

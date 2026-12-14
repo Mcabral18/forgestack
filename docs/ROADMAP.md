@@ -1,10 +1,10 @@
 # ForgeStack — Learning & Implementation Roadmap
 
-|                   |                                                                                                                                 |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| **Status**        | Phase 0 ✅. Phase 1 🟡 (code complete, local Docker check pending). Phase 2 ✅. Phase 3 🟡 in progress. Phases 4–8 📋 Proposed. |
-| **Last reviewed** | 2026-12-10                                                                                                                      |
-| **Parent**        | [STACK.md](../STACK.md)                                                                                                         |
+|                   |                                                                                                                                                                                      |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Status**        | Phase 0 ✅. Phase 1 🟡 (code complete, local Docker check pending). Phase 2 ✅. Phase 3 ✅ (closed by the owner; 3c and 3d skipped). Phase 4 🟡 in progress. Phases 5–8 📋 Proposed. |
+| **Last reviewed** | 2026-12-14                                                                                                                                                                           |
+| **Parent**        | [STACK.md](../STACK.md)                                                                                                                                                              |
 
 ## How to use this roadmap
 
@@ -138,16 +138,18 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 
 ---
 
-## Phase 3 — Security hardening 🟡
+## Phase 3 — Security hardening ✅
 
-> **Status:** in progress. Split into four PRs:
+> **Status:** ✅ closed by the project owner (2026-12-14) after 3b. The owner chose to skip the rest of the hardening for this learning project. Deny-by-default route authorization moved into PR 4a, where it shipped.
 >
-> | PR  | Scope                                                                                                   | Status             |
-> | --- | ------------------------------------------------------------------------------------------------------- | ------------------ |
-> | 3a  | CSRF: Origin / Fetch Metadata on every write, synchronizer token on authenticated writes; JSON-only     | ✅ Merged (PR #12) |
-> | 3b  | Rate limiting (`@fastify/rate-limit`, Redis store, fail-closed on auth routes), `TRUST_PROXY` on Render | 🟡 In review       |
-> | 3c  | `@fastify/helmet`, SPA CSP for the production build, deny-by-default route authorization                | 📋                 |
-> | 3d  | `test/security/**`, ASVS 5.0 L2 checklist, dependency audit in CI                                       | 📋                 |
+> | PR  | Scope                                                                                                   | Status                  |
+> | --- | ------------------------------------------------------------------------------------------------------- | ----------------------- |
+> | 3a  | CSRF: Origin / Fetch Metadata on every write, synchronizer token on authenticated writes; JSON-only     | ✅ Merged (PR #12)      |
+> | 3b  | Rate limiting (`@fastify/rate-limit`, Redis store, fail-closed on auth routes), `TRUST_PROXY` on Render | ✅ Merged (PR #13, #14) |
+> | 3c  | `@fastify/helmet`, SPA CSP for the production build (deny-by-default authorization moved to 4a)         | ⏭️ Skipped by the owner |
+> | 3d  | `test/security/**`, ASVS 5.0 L2 checklist, dependency audit in CI                                       | ⏭️ Skipped by the owner |
+>
+> **Known issue (3b):** on staging, the per-IP limits do not trigger for requests that come through the Vercel rewrite: the client IP Fastify derives still varies between requests. The per-account limits work. Not investigated further, by the owner's choice.
 
 **Goal:** the layered defences from [SECURITY.md](SECURITY.md), with tests proving them.
 
@@ -168,10 +170,10 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 
 - [x] All CSRF test cases pass (missing token, wrong token, foreign Origin, cross-site Fetch-Metadata, text/plain). Evidence: `apps/api/test/unit/csrf.test.ts`, `auth.int.test.ts` → "CSRF defence on real sessions".
 - [x] Rate-limit tests pass, including Redis-down fail-closed behaviour for auth routes. Evidence: `apps/api/test/unit/rate-limit.test.ts`, `test/integration/rate-limit.int.test.ts`.
-- [ ] Every non-public route returns 401 without a session (auto-enumerated test).
-- [ ] Production SPA build loads with the strict CSP and **zero** CSP violations in the browser console.
+- [x] Every non-public route returns 401 without a session (auto-enumerated test). Evidence: `apps/api/test/integration/route-auth.int.test.ts`, `test/unit/authenticate.test.ts` (shipped in 4a).
+- [ ] ⏭️ Skipped (3c): production SPA build loads with the strict CSP and **zero** CSP violations in the browser console.
 - [x] A 200 KiB JSON body → 413. A malformed JSON body → 400 envelope. `text/plain` → 415 (also form-urlencoded and multipart). Evidence: `apps/api/test/unit/app.test.ts` → "request validation", `csrf.test.ts`.
-- [ ] ASVS checklist exists, with evidence links for each "met" item.
+- [ ] ⏭️ Skipped (3d): ASVS checklist exists, with evidence links for each "met" item.
 
 **Exercises**
 
@@ -180,7 +182,18 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 
 ---
 
-## Phase 4 — Core application
+## Phase 4 — Core application 🟡
+
+> **Status:** in progress. Split into PRs:
+>
+> | PR  | Scope                                                                                                                                                   | Status       |
+> | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+> | 4a  | `projects` and `project_members`, deny-by-default route authentication, `policies.ts`, projects CRUD + archive, members, ownership transfer, IDOR tests | 🟡 In review |
+> | 4b  | `tasks`: CRUD, optimistic concurrency, assignee validation, filters, sort, full-text search, keyset pagination                                          | 📋           |
+> | 4c  | Notifications (via outbox), dashboard, profile (display name, email change with step-up)                                                                | 📋           |
+> | 4d  | Admin: user list, audit log viewer                                                                                                                      | 📋           |
+> | 4e  | Frontend: projects, members                                                                                                                             | 📋           |
+> | 4f  | Frontend: tasks, notifications, dashboard, admin                                                                                                        | 📋           |
 
 **Goal:** projects, members, tasks, notifications and dashboard with correct RBAC.
 
@@ -199,10 +212,10 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 
 **Acceptance criteria**
 
-- [ ] **IDOR matrix test** passes for every project/task/member/notification endpoint × every role (including non-member → 404).
-- [ ] Mass assignment attempts rejected (strict schemas) (tests).
-- [ ] The last owner cannot be removed or demoted. Admins cannot grant `owner` (tests).
-- [ ] Concurrent edits: a stale `version` → 409 (test).
+- [ ] **IDOR matrix test** passes for every project/task/member/notification endpoint × every role (including non-member → 404). Projects and members ✅ (4a: `test/integration/projects.int.test.ts`, `src/modules/projects/policies.test.ts`); tasks and notifications pending.
+- [ ] Mass assignment attempts rejected (strict schemas) (tests). Projects ✅ (4a).
+- [x] The last owner cannot be removed or demoted. Admins cannot grant `owner` (tests). Evidence: `projects.int.test.ts` → "roles", "members", "keeps exactly one owner when two transfers race".
+- [ ] Concurrent edits: a stale `version` → 409 (test). Projects ✅ (4a); tasks pending.
 - [ ] Every list endpoint enforces `limit ≤ 100` and returns `nextCursor`/`hasMore`. Paging through a seeded list returns every row exactly once, with no duplicates or gaps, even with inserts between pages (test).
 - [ ] No N+1: task list with assignee names executes a bounded number of queries regardless of page size (query-count test).
 - [ ] Stored XSS payloads render as text in the UI (component test).

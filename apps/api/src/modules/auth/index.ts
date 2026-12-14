@@ -18,7 +18,7 @@ export {
   SEND_VERIFICATION_EMAIL_JOB,
 } from './emails.js';
 export { authRoutes, type AuthRoutesOptions } from './routes.js';
-export { deriveCsrfToken } from './sessions.js';
+export { deriveCsrfToken, STEP_UP_WINDOW_MS } from './sessions.js';
 
 /** Wires the auth module's services from the app's dependencies. */
 export function createAuth(deps: {

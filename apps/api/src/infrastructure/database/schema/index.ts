@@ -3,3 +3,4 @@ export * from './sessions.js';
 export * from './tokens.js';
 export * from './outbox.js';
 export * from './audit-logs.js';
+export * from './projects.js';

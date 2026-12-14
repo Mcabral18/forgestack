@@ -63,6 +63,7 @@ export const authRoutes: FastifyPluginCallbackZod<AuthRoutesOptions> = (app, opt
   app.post(
     '/register',
     {
+      config: { auth: 'none' },
       preHandler: app.limit(limits.register),
       schema: {
         tags: ['auth'],
@@ -80,6 +81,7 @@ export const authRoutes: FastifyPluginCallbackZod<AuthRoutesOptions> = (app, opt
   app.post(
     '/verify-email',
     {
+      config: { auth: 'none' },
       schema: {
         tags: ['auth'],
         summary: 'Confirm an email address with the token from the email',
@@ -96,6 +98,7 @@ export const authRoutes: FastifyPluginCallbackZod<AuthRoutesOptions> = (app, opt
   app.post(
     '/verify-email/resend',
     {
+      config: { auth: 'none' },
       preHandler: app.limit(limits.resendVerification),
       schema: {
         tags: ['auth'],
@@ -113,6 +116,7 @@ export const authRoutes: FastifyPluginCallbackZod<AuthRoutesOptions> = (app, opt
   app.post(
     '/password-reset/request',
     {
+      config: { auth: 'none' },
       preHandler: app.limit(limits.passwordResetRequest),
       schema: {
         tags: ['auth'],
@@ -130,6 +134,7 @@ export const authRoutes: FastifyPluginCallbackZod<AuthRoutesOptions> = (app, opt
   app.post(
     '/password-reset/confirm',
     {
+      config: { auth: 'none' },
       preHandler: app.limit(limits.passwordResetConfirm),
       schema: {
         tags: ['auth'],
@@ -152,7 +157,7 @@ export const authRoutes: FastifyPluginCallbackZod<AuthRoutesOptions> = (app, opt
   app.post(
     '/reauthenticate',
     {
-      preHandler: [app.authenticate, app.limit(limits.passwordCheck)],
+      preHandler: app.limit(limits.passwordCheck),
       schema: {
         tags: ['auth'],
         summary: 'Step-up: re-enter the password before a sensitive action',
@@ -171,6 +176,7 @@ export const authRoutes: FastifyPluginCallbackZod<AuthRoutesOptions> = (app, opt
   app.post(
     '/login',
     {
+      config: { auth: 'none' },
       preHandler: app.limit(limits.login),
       schema: {
         tags: ['auth'],
@@ -192,6 +198,8 @@ export const authRoutes: FastifyPluginCallbackZod<AuthRoutesOptions> = (app, opt
   app.post(
     '/logout',
     {
+      // The handler resolves the cookie itself: logout must also work with an expired session.
+      config: { auth: 'optional' },
       schema: {
         tags: ['auth'],
         summary: 'Sign out; deletes the session and clears the cookie',
@@ -218,7 +226,6 @@ export const authRoutes: FastifyPluginCallbackZod<AuthRoutesOptions> = (app, opt
   app.get(
     '/session',
     {
-      preHandler: app.authenticate,
       schema: {
         tags: ['auth'],
         summary: 'Current user and CSRF token (kept in memory by the SPA)',

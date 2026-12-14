@@ -28,7 +28,7 @@
 
 ## Security principles
 
-1. **Deny by default.** Routes require authentication unless explicitly marked `auth: 'none'`.
+1. **Deny by default.** Routes under `/api/v1` require authentication unless explicitly marked `config: { auth: 'none' }` (or `'optional'`). Enforced by `plugins/authenticate.ts` and an enumeration test (`route-auth.int.test.ts`).
 2. **Server is the only authority.** The client is an untrusted input source.
 3. **Defence in depth.** No single control (for example SameSite) is relied upon alone.
 4. **Least privilege** for DB roles, Redis ACLs, container users and CI tokens.
@@ -147,6 +147,8 @@ Layered (see [STACK.md §11.3](../STACK.md#113-csrf-defence-layered)): `SameSite
 - Mass assignment: Zod schemas are `.strict()`, so fields like `role`, `projectId`, `createdBy` and `version` are not client-writable unless explicitly allowed.
 - Member management: a user can grant or revoke only roles **≤ their own**. The last owner cannot be removed or demoted.
 - UUIDv7 IDs are **not** a security control. Tests assume IDs are known to the attacker.
+- Adding a member by email tells an owner or admin whether an active account has that address (404 otherwise). This is an accepted, audited enumeration path limited to people who manage a project, under the per-user write limit.
+- Evidence (projects and members): `apps/api/test/integration/projects.int.test.ts` (a non-member gets the same 404 as for a missing project on every endpoint; role matrix; one owner under concurrent transfers), `src/modules/projects/policies.test.ts`.
 
 ### Broken authentication and credential stuffing
 

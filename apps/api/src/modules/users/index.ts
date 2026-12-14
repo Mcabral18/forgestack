@@ -1,5 +1,6 @@
 export {
   createUser,
+  findActiveUserByEmail,
   findUserByEmailForAuth,
   findUserById,
   findUserByIdForAuth,

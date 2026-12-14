@@ -728,17 +728,17 @@ All developers and AI agents **must**:
 
 ## 20. Implementation status tracker
 
-| Area                                                   | Status                                                                                                                        |
-| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
-| Documentation baseline (this file + `docs/*`)          | ✅ Implemented (2026-12-09)                                                                                                   |
-| Monorepo, tooling, Docker dev env (Phase 1)            | 🟡 In progress: CI green; awaiting the owner's local Docker run (clean clone + `docker compose ps`)                           |
-| Staging environment (Vercel + Render + Neon + Upstash) | ✅ Implemented (2026-12-10), see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)                                                     |
-| Authentication (Phase 2)                               | 🟡 In progress: 2a, 2b and 2c ✅ merged (auth API complete); 2d (auth pages in the SPA) in review; 2e (staging email) pending |
-| Security hardening (Phase 3)                           | 📋 Proposed                                                                                                                   |
-| Projects, tasks, RBAC (Phase 4)                        | 📋 Proposed                                                                                                                   |
-| Caching and query optimization (Phase 5)               | 📋 Proposed                                                                                                                   |
-| Quality: tests, load tests, observability (Phase 6)    | 📋 Proposed                                                                                                                   |
-| Production readiness (Phase 7)                         | 📋 Proposed                                                                                                                   |
-| MFA (Phase 8, optional)                                | 📋 Proposed                                                                                                                   |
+| Area                                                   | Status                                                                                                                                            |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Documentation baseline (this file + `docs/*`)          | ✅ Implemented (2026-12-09)                                                                                                                       |
+| Monorepo, tooling, Docker dev env (Phase 1)            | 🟡 In progress: CI green; awaiting the owner's local Docker run (clean clone + `docker compose ps`)                                               |
+| Staging environment (Vercel + Render + Neon + Upstash) | ✅ Implemented (2026-12-10), see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)                                                                         |
+| Authentication (Phase 2)                               | ✅ Implemented (2026-12-10)                                                                                                                       |
+| Security hardening (Phase 3)                           | ✅ Closed by the owner (2026-12-14): CSRF and rate limiting implemented; helmet/CSP and the security suite skipped; deny-by-default shipped in 4a |
+| Projects, tasks, RBAC (Phase 4)                        | 🟡 In progress: 4a (projects, members, deny-by-default, policies) in review                                                                       |
+| Caching and query optimization (Phase 5)               | 📋 Proposed                                                                                                                                       |
+| Quality: tests, load tests, observability (Phase 6)    | 📋 Proposed                                                                                                                                       |
+| Production readiness (Phase 7)                         | 📋 Proposed                                                                                                                                       |
+| MFA (Phase 8, optional)                                | 📋 Proposed                                                                                                                                       |
 
 Phase details and acceptance criteria: [docs/ROADMAP.md](docs/ROADMAP.md).
