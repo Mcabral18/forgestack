@@ -57,3 +57,10 @@ export const user = {
 
 export const CSRF = 'csrf-token-from-server';
 export const sessionBody = { success: true, data: { user, csrfToken: CSRF } };
+
+/** The URLs a `stubApi` mock was called with, in order. */
+export function requestedUrls(fetchMock: ReturnType<typeof stubApi>): string[] {
+  return fetchMock.mock.calls.map(([input]) =>
+    typeof input === 'string' ? input : input instanceof URL ? input.href : input.url,
+  );
+}

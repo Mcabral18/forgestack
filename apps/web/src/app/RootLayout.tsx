@@ -1,6 +1,8 @@
+import { hasAdminAccess } from '@forgestack/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { NavLink, Outlet, useNavigate } from 'react-router';
 import { logout, sessionQuery } from '../features/auth/api';
+import { NotificationsMenu } from '../features/notifications/NotificationsMenu';
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   `rounded-md px-3 py-1.5 text-sm font-medium ${
@@ -34,9 +36,18 @@ function SessionNav() {
 
   return (
     <div className="ml-auto flex items-center gap-2">
+      <NavLink to="/dashboard" className={navLinkClass}>
+        Dashboard
+      </NavLink>
       <NavLink to="/projects" className={navLinkClass}>
         Projects
       </NavLink>
+      {hasAdminAccess(user.role) ? (
+        <NavLink to="/admin" className={navLinkClass}>
+          Admin
+        </NavLink>
+      ) : null}
+      <NotificationsMenu />
       <NavLink to="/account" className={navLinkClass}>
         {user.displayName}
       </NavLink>

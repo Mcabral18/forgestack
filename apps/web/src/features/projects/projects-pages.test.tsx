@@ -255,7 +255,7 @@ describe('ProjectDetailPage', () => {
 
     expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Add member' })).toBeNull();
-    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.queryByRole('combobox', { name: /^Role for/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Delete project' })).toBeNull();
 
     fireEvent.click(await screen.findByRole('button', { name: 'Leave project' }));
@@ -345,6 +345,6 @@ describe('ProjectDetailPage', () => {
     expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Restore project' })).toBeTruthy();
     await screen.findByText('bruno@example.com');
-    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.queryByRole('combobox', { name: /^Role for/ })).toBeNull();
   });
 });

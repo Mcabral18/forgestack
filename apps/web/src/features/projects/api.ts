@@ -14,20 +14,14 @@ import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import { z } from 'zod';
 import { apiRequest } from '../../lib/api-client';
 import { queryKeys } from '../../lib/query-keys';
+import { withQuery } from '../../lib/with-query';
 
 const noContent = z.undefined();
-const PAGE_SIZE = 20;
+export const PAGE_SIZE = 20;
 
 const projectPath = (projectId: string) => `/projects/${encodeURIComponent(projectId)}`;
 const memberPath = (projectId: string, userId: string) =>
   `${projectPath(projectId)}/members/${encodeURIComponent(userId)}`;
-
-function listPath(base: string, params: Record<string, string | undefined>): string {
-  const search = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) if (value) search.set(key, value);
-  const query = search.toString();
-  return query ? `${base}?${query}` : base;
-}
 
 /** The caller's projects with one status, a page at a time (keyset cursor from the API). */
 export const projectsQuery = (status: ProjectStatus) =>
@@ -35,7 +29,7 @@ export const projectsQuery = (status: ProjectStatus) =>
     queryKey: queryKeys.projects.list(status),
     queryFn: ({ pageParam, signal }) =>
       apiRequest(
-        listPath('/projects', { status, limit: String(PAGE_SIZE), cursor: pageParam }),
+        withQuery('/projects', { status, limit: String(PAGE_SIZE), cursor: pageParam }),
         projectListResponseSchema,
         { signal },
       ),
@@ -55,7 +49,7 @@ export const membersQuery = (projectId: string) =>
     queryKey: queryKeys.projects.members(projectId),
     queryFn: ({ pageParam, signal }) =>
       apiRequest(
-        listPath(`${projectPath(projectId)}/members`, {
+        withQuery(`${projectPath(projectId)}/members`, {
           limit: String(PAGE_SIZE),
           cursor: pageParam,
         }),
