@@ -1,5 +1,5 @@
 import type { DbExecutor } from '../../infrastructure/database/client.js';
-import { insertAuditLog } from './repository.js';
+import { insertAuditLog, selectAuditLogs, type AuditListRow } from './repository.js';
 
 /**
  * Closed set of audit actions (docs/SECURITY.md → Logging and sensitive data). New features add
@@ -21,6 +21,8 @@ export const AUDIT_ACTIONS = [
   'auth.email.change.request',
   'auth.email.change.complete',
   'admin.user.bootstrap',
+  'admin.user.list',
+  'admin.audit.list',
   'project.create',
   'project.update',
   'project.archive',
@@ -78,4 +80,12 @@ export async function recordAuditEvent(executor: DbExecutor, event: AuditEvent):
     ip: event.ip ?? null,
     requestId: event.requestId ?? null,
   });
+}
+
+/** For the admin audit viewer (Phase 4d). Reading is itself audited by the caller. */
+export function listAuditLogs(
+  executor: DbExecutor,
+  input: Parameters<typeof selectAuditLogs>[1],
+): Promise<AuditListRow[]> {
+  return selectAuditLogs(executor, input);
 }

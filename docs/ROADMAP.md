@@ -190,8 +190,8 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 > | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
 > | 4a  | `projects` and `project_members`, deny-by-default route authentication, `policies.ts`, projects CRUD + archive, members, ownership transfer, IDOR tests | ✅ Merged (PR #15) |
 > | 4b  | `tasks`: CRUD, optimistic concurrency, assignee validation, filters, sort, full-text search, keyset pagination                                          | ✅ Merged (PR #16) |
-> | 4c  | Notifications (via outbox), dashboard, profile (display name, email change with step-up)                                                                | 🟡 In review       |
-> | 4d  | Admin: user list, audit log viewer                                                                                                                      | 📋                 |
+> | 4c  | Notifications (via outbox), dashboard, profile (display name, email change with step-up)                                                                | ✅ Merged (PR #17) |
+> | 4d  | Admin: user list, audit log viewer                                                                                                                      | 🟡 In review       |
 > | 4e  | Frontend: projects, members                                                                                                                             | 📋                 |
 > | 4f  | Frontend: tasks, notifications, dashboard, admin                                                                                                        | 📋                 |
 
@@ -216,7 +216,7 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 - [ ] Mass assignment attempts rejected (strict schemas) (tests). Projects and tasks ✅ (4a, 4b; `packages/shared/src/tasks.test.ts`).
 - [x] The last owner cannot be removed or demoted. Admins cannot grant `owner` (tests). Evidence: `projects.int.test.ts` → "roles", "members", "keeps exactly one owner when two transfers race".
 - [x] Concurrent edits: a stale `version` → 409 (test). Evidence: `projects.int.test.ts`, `tasks.int.test.ts` → "optimistic concurrency".
-- [ ] Every list endpoint enforces `limit ≤ 100` and returns `nextCursor`/`hasMore`. Paging through a seeded list returns every row exactly once, with no duplicates or gaps, even with inserts between pages (test). Projects, members, tasks and notifications ✅ (tasks: every sort order at page sizes 1, 2, 3 and 100, and an insert between pages, in `tasks.int.test.ts`); admin lists pending (4d).
+- [x] Every list endpoint enforces `limit ≤ 100` and returns `nextCursor`/`hasMore`. Paging through a seeded list returns every row exactly once, with no duplicates or gaps, even with inserts between pages (test). Evidence: `projects.int.test.ts`, `tasks.int.test.ts` (every sort order at page sizes 1, 2, 3 and 100, and an insert between pages), `notifications.int.test.ts`, `admin.int.test.ts` (users and audit log, page size 1 vs 100).
 - [x] No N+1: task list with assignee names executes a bounded number of queries regardless of page size (query-count test). Evidence: `tasks.int.test.ts` → "no N+1" (2 queries for 2 or 30 rows).
 - [ ] Stored XSS payloads render as text in the UI (component test).
 - [ ] OpenAPI documents every endpoint with auth requirements and error responses.

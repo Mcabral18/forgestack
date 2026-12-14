@@ -87,24 +87,24 @@ Argon2id is intentionally expensive, which makes it the most important performan
 
 ### Index plan (initial, derived from known query patterns)
 
-| Table             | Index                                                                          | Serves query                                 |
-| ----------------- | ------------------------------------------------------------------------------ | -------------------------------------------- |
-| `users`           | `UNIQUE (email)`                                                               | Login, registration                          |
-| `sessions`        | `UNIQUE (token_hash)`                                                          | Session lookup                               |
-| `sessions`        | `(user_id)`                                                                    | List / revoke user sessions                  |
-| `sessions`        | `(absolute_expires_at)`                                                        | Cleanup job                                  |
-| `*_tokens`        | `UNIQUE (token_hash)`, `(user_id) WHERE used_at IS NULL`                       | Token consumption, supersession              |
-| `project_members` | `PRIMARY KEY (project_id, user_id)`                                            | Permission check                             |
-| `project_members` | `(user_id, project_id) INCLUDE (role)`                                         | "My projects" list, covering                 |
-| `project_members` | `UNIQUE (project_id) WHERE role = 'owner'`                                     | Single-owner invariant                       |
-| `tasks`           | `(project_id, status, created_at DESC, id DESC)`                               | Project task list filtered by status, keyset |
-| `tasks`           | `(project_id, created_at DESC, id DESC)`                                       | Project task list without status filter      |
-| `tasks`           | `(assignee_id, status, due_date) WHERE assignee_id IS NOT NULL`                | "My tasks", dashboard                        |
-| `tasks`           | `GIN (search)` where `search` = `to_tsvector('simple', title                   |                                              | ' ' |     | coalesce(description,''))` stored generated column | Full-text search |
-| `notifications`   | `(user_id, created_at DESC, id DESC)`                                          | Notification feed                            |
-| `notifications`   | `(user_id) WHERE read_at IS NULL`                                              | Unread count                                 |
-| `audit_logs`      | `(actor_id, created_at DESC)`, `(resource_type, resource_id, created_at DESC)` | Admin queries                                |
-| `outbox`          | `(available_at, id) WHERE status = 'pending'`                                  | Worker claim                                 |
+| Table             | Index                                                                                                                          | Serves query                                 |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- |
+| `users`           | `UNIQUE (email)`                                                                                                               | Login, registration                          |
+| `sessions`        | `UNIQUE (token_hash)`                                                                                                          | Session lookup                               |
+| `sessions`        | `(user_id)`                                                                                                                    | List / revoke user sessions                  |
+| `sessions`        | `(absolute_expires_at)`                                                                                                        | Cleanup job                                  |
+| `*_tokens`        | `UNIQUE (token_hash)`, `(user_id) WHERE used_at IS NULL`                                                                       | Token consumption, supersession              |
+| `project_members` | `PRIMARY KEY (project_id, user_id)`                                                                                            | Permission check                             |
+| `project_members` | `(user_id, project_id) INCLUDE (role)`                                                                                         | "My projects" list, covering                 |
+| `project_members` | `UNIQUE (project_id) WHERE role = 'owner'`                                                                                     | Single-owner invariant                       |
+| `tasks`           | `(project_id, status, created_at DESC, id DESC)`                                                                               | Project task list filtered by status, keyset |
+| `tasks`           | `(project_id, created_at DESC, id DESC)`                                                                                       | Project task list without status filter      |
+| `tasks`           | `(assignee_id, status, due_date) WHERE assignee_id IS NOT NULL`                                                                | "My tasks", dashboard                        |
+| `tasks`           | `GIN (search)` where `search` = `to_tsvector('simple', title                                                                   |                                              | ' ' |     | coalesce(description,''))` stored generated column | Full-text search |
+| `notifications`   | `(user_id, created_at DESC, id DESC)`                                                                                          | Notification feed                            |
+| `notifications`   | `(user_id) WHERE read_at IS NULL`                                                                                              | Unread count                                 |
+| `audit_logs`      | `(actor_id, created_at DESC, id DESC)`, `(resource_type, resource_id, created_at DESC, id DESC)`, `(created_at DESC, id DESC)` | Admin viewer (keyset per filter)             |
+| `outbox`          | `(available_at, id) WHERE status = 'pending'`                                                                                  | Worker claim                                 |
 
 **Rules**
 

@@ -99,6 +99,8 @@ flowchart TD
   projects -. "enqueue (outbox)" .-> notifications
   tasks -. "enqueue (outbox)" .-> notifications
   dashboard --> projects
+  admin --> users
+  admin --> audit
   dashboard --> tasks
   auth --> audit
   users --> audit
@@ -122,7 +124,8 @@ flowchart TD
 | `tasks`         | `tasks`                                                                                   | `countTasksByStatus(projectIds)` (for dashboard)                                            |
 | `notifications` | `notifications`                                                                           | `enqueueNotification(tx, event)` (an outbox job; the worker writes the row)                 |
 | `dashboard`     | — (read model: `dashboard/repository.ts` reads `projects`, `project_members` and `tasks`) | —                                                                                           |
-| `audit`         | `audit_logs`                                                                              | `record(tx, event)`                                                                         |
+| `audit`         | `audit_logs`                                                                              | `recordAuditEvent(tx, event)`, `listAuditLogs(filters)` (admin reader)                      |
+| `admin`         | — (routes only)                                                                           | — (uses `users.listUsersForAdmin` and `audit.listAuditLogs`)                                |
 
 Rules (from [STACK.md §6.1](../STACK.md#61-module-boundaries-api)): modules talk only through `index.ts`, there are no cycles, infrastructure never imports modules, and cross-module side effects go through the outbox.
 
@@ -303,6 +306,7 @@ Implementation:
 - Data access is always **scoped**: queries join `project_members` on the actor. An absent membership yields **404**, not 403. Check order in the service: membership (404) → permission (403) → archived (422) → target member (404) → business rules (422/409).
 - Membership changes run in a transaction that first row-locks the project (`SELECT … FOR UPDATE` in its own statement), then re-reads the actor's membership with a fresh snapshot. Concurrent transfers therefore serialize: the second one sees that its actor is no longer the owner (403).
 - An archived project is read-only (422 `BUSINESS_RULE_VIOLATION`) except for restore, delete and leaving. Project writes carry the `version` the client last saw (409 `VERSION_CONFLICT` when stale). Deleting a project needs a recent step-up (`app.requireStepUp`, 10 min).
+- **Admin (Phase 4d)**, under `/api/v1/admin`: every route needs a session (deny-by-default) and a global role with `hasAdminAccess` (`admin` or `super_admin`), else 403. The role comes from the session lookup, so a role change applies within the session cache TTL (60 s). `GET /users` (search in email or name with LIKE wildcards escaped, role and status filters, newest first, keyset on id). `GET /audit-logs` (filters: actor, action exact or prefix ending in `.`, resource type + id, `from` inclusive / `to` exclusive; newest first, keyset on (created_at, id) with an index per filter). Audit timestamps come from Postgres with microseconds, so the API returns and the cursor carries them as text; a JS `Date` would truncate them and skip rows. Every admin read writes `admin.user.list` / `admin.audit.list` with the names of the filters used, never their values. Admins see accounts and the audit trail, not project content.
 - Task endpoints (Phase 4b): `GET|POST /api/v1/projects/:projectId/tasks`, `GET|PATCH|DELETE /api/v1/tasks/:taskId`. Members, admins and owners create and edit any task; viewers read; members delete only the tasks they created. The single-task read joins `project_members` on the caller, so it is the only path to a task.
 - The assignee must be a member of the project, enforced in the database by a composite foreign key `(project_id, assignee_id) → project_members (project_id, user_id) ON DELETE SET NULL (assignee_id)`: a member who leaves is unassigned from that project's tasks automatically. The service checks first to answer 422 rather than a constraint error, and maps a lost race (FK violation) to the same 422.
 - Task list: filters `status` (comma list), `assigneeId` (or `none`), `priority`, `dueFrom`/`dueTo`, `q` (`websearch_to_tsquery('simple', …)` on the generated `search` column, GIN index); `sort` ∈ `-createdAt` (default), `createdAt`, `dueDate`, `-dueDate`, `priority`, `-priority`, mapped to fixed SQL. Keyset pagination on (sort value, id) with row comparisons; tasks without a due date come last in both due-date orders. The cursor carries its sort order and is rejected (400 `INVALID_CURSOR`) under another one. List items omit the description; the assignee's name comes from the same query (no N+1).

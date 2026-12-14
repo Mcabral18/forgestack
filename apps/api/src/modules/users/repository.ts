@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, ilike, isNull, lt, or, sql } from 'drizzle-orm';
 import type { DbExecutor } from '../../infrastructure/database/client.js';
 import { users, type UserRole } from '../../infrastructure/database/schema/index.js';
 
@@ -140,4 +140,40 @@ export async function updateEmail(
     .update(users)
     .set({ email, emailVerifiedAt: now, updatedAt: now })
     .where(eq(users.id, id));
+}
+
+export type AdminUserRow = UserRecord & { createdAt: Date };
+
+/** `%`, `_` and `\` are literal in a search term. */
+function likePattern(term: string): string {
+  return `%${term.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
+}
+
+/** Admin user list, newest first (uuidv7 ids sort by creation). Bounded by `limit`. */
+export function selectUsersForAdmin(
+  db: DbExecutor,
+  input: {
+    q?: string;
+    role?: UserRole;
+    status?: UserRecord['status'];
+    limit: number;
+    afterId?: string;
+  },
+): Promise<AdminUserRow[]> {
+  const pattern = input.q === undefined ? undefined : likePattern(input.q);
+  return db
+    .select({ ...publicColumns, createdAt: users.createdAt })
+    .from(users)
+    .where(
+      and(
+        pattern === undefined
+          ? undefined
+          : or(ilike(users.email, pattern), ilike(users.displayName, pattern)),
+        input.role === undefined ? undefined : eq(users.role, input.role),
+        input.status === undefined ? undefined : eq(users.status, input.status),
+        input.afterId === undefined ? undefined : lt(users.id, input.afterId),
+      ),
+    )
+    .orderBy(desc(users.id))
+    .limit(input.limit);
 }
