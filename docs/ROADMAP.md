@@ -230,9 +230,9 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 
 ---
 
-## UI redesign (between Phases 4 and 5) 🟡
+## UI redesign (between Phases 4 and 5) ✅
 
-> **Status:** 🟡 in review, one PR. Requested by the owner before Phase 5. Frontend only: **no new API, no backend change**, and no feature the API cannot back (no workspaces, activity feed, global search or invented metrics).
+> **Status:** ✅ merged (PR #22, 2026-12-14). Requested by the owner before Phase 5. Frontend only: **no new API, no backend change**, and no feature the API cannot back (no workspaces, activity feed, global search or invented metrics).
 
 **Goal:** a consistent, accessible, responsive interface on a small design system, using the existing API.
 
@@ -261,7 +261,19 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 
 ---
 
-## Phase 5 — Performance
+## Phase 5 — Performance 🟡
+
+> **Status:** in progress. Split into PRs:
+>
+> | PR  | Scope                                                                                            | Status       |
+> | --- | ------------------------------------------------------------------------------------------------ | ------------ |
+> | 5a  | Deterministic seed (XS/S/M/L), k6 scenarios, load-test workflow, CI smoke, **uncached baseline** | 🟡 In review |
+> | 5b  | `pg_stat_statements` review, indexes with `EXPLAIN (ANALYZE, BUFFERS)` evidence                  | 📋           |
+> | 5c  | Redis caches (permissions, task lists, dashboard), single-flight, fail-open, invalidation tests  | 📋           |
+> | 5d  | Pool sizing, `fast-json-stringify` on hot routes, compression                                    | 📋           |
+> | 5e  | Re-run the same scenarios, before/after comparison                                               | 📋           |
+>
+> Environment: GitHub Actions runner (owner's decision, 2026-12-14), dataset M, three runs per scenario. See [PERFORMANCE.md → Running the load tests](PERFORMANCE.md#running-the-load-tests).
 
 **Goal:** measured, evidence-based optimization.
 
@@ -269,8 +281,8 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 
 **Deliverables**
 
-1. `perf/seed.ts` (S/M/L datasets, deterministic).
-2. **Baseline** k6 runs (read-heavy, db-heavy) **before** any caching, recorded in `perf/results/`.
+1. Seed (XS/S/M/L datasets, deterministic): `apps/api/scripts/perf-seed.ts` ✅ (5a).
+2. **Baseline** k6 runs (read-heavy, write-heavy, db-heavy) **before** any caching, recorded in `perf/results/` ✅ (5a, [record](../perf/results/2026-12-14-baseline.md)).
 3. `pg_stat_statements` review. Index adjustments with `EXPLAIN (ANALYZE, BUFFERS)` evidence.
 4. Redis caching: session lookup cache, permission cache, version-keyed task-list cache, dashboard cache. Single-flight, TTL jitter, hit/miss metrics, fail-open fallback.
 5. Invalidation correctness tests (write → next read reflects the change. Membership removal → access lost immediately).

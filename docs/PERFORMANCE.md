@@ -1,10 +1,10 @@
 # ForgeStack — Performance
 
-|                   |                                                                                                                                  |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| **Status**        | 📋 Proposed. **No benchmark has been run. No performance results exist yet.** All numbers below are _targets_, not measurements. |
-| **Last reviewed** | 2026-12-09                                                                                                                       |
-| **Parent**        | [STACK.md §14](../STACK.md#14-performance-standards)                                                                             |
+|                   |                                                                                                                                                                                                                                                 |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Status**        | 🟡 Phase 5 in progress. Measured so far: Argon2 parameters ([record](../perf/results/argon2-params.md)) and the **uncached baseline** ([record](../perf/results/2026-12-14-baseline.md)). The targets table below is still a set of hypotheses. |
+| **Last reviewed** | 2026-12-14                                                                                                                                                                                                                                      |
+| **Parent**        | [STACK.md §14](../STACK.md#14-performance-standards)                                                                                                                                                                                            |
 
 > **Golden rule:** never claim ForgeStack is fast without a recorded measurement in `perf/results/`. Targets are hypotheses to validate against the actual hardware, hosting environment and workload.
 
@@ -136,15 +136,24 @@ Argon2id is intentionally expensive, which makes it the most important performan
 
 ### Test datasets
 
-`perf/seed.ts` (Phase 5) generates deterministic data at three scales:
+`pnpm --filter @forgestack/api perf:seed -- --scale M --reset` ([`apps/api/scripts/perf-seed.ts`](../apps/api/scripts/perf-seed.ts)) generates deterministic data. It lives in the API package because it needs `pg` and `argon2`.
 
 | Scale | Users | Projects | Members/project | Tasks                           |
 | ----- | ----- | -------- | --------------- | ------------------------------- |
+| XS    | 600   | 100      | 5               | 5k (CI smoke only)              |
 | S     | 1k    | 500      | 5               | 50k                             |
 | M     | 10k   | 5k       | 8               | 1M                              |
 | L     | 100k  | 50k      | 10              | 10M (optional, disk permitting) |
 
 Skewed distributions (some projects with 50k+ tasks) expose bad plans.
+
+How it works:
+
+- **In the database:** every table is filled with one `INSERT … SELECT … FROM generate_series`, so the M dataset takes minutes.
+- **Deterministic:** ids are UUIDs derived from `md5(kind:n)` and every random choice is a hash of the row number. The same scale gives the same rows. Only due dates move with the day of the run (spread over today ± 60 days, so "overdue" stays meaningful).
+- **Skew:** a task goes to project `floor(P · r³)`, so the first projects get tens of thousands of tasks. Members are spread with a fixed stride; statuses are 40 % to do, 20 % in progress, 35 % done, 5 % cancelled; 70 % of tasks have an assignee; 5 % of projects are archived.
+- **Load-test sessions:** the seed inserts sessions directly (token and CSRF hashes only, as the API stores them) for users that have an active project with tasks, plus the owners of the five biggest projects. Their raw tokens go to `perf/.data/sessions.json`, which is git-ignored and never uploaded. Nobody can sign in with a seeded password: it is random and discarded.
+- **Safety:** it refuses any database that is not on a loopback host, and wipes the `app` schema only with `--reset`.
 
 ---
 
@@ -253,6 +262,21 @@ write(projectId):
 | Event-loop delay p50/p99/max                       | `runtime-node` instrumentation (`perf_hooks.monitorEventLoopDelay`) |
 | DB pool waiting count                              | Custom gauge                                                        |
 | Cache hit ratio                                    | `cache_requests_total`                                              |
+
+### Running the load tests
+
+| Piece                        | What it does                                                                                                                                                                                                                                                                                                                             |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `perf/scenarios/*.js`        | k6 scenarios. `smoke` (2 VUs, every endpoint), `read-heavy`, `write-heavy`, `db-heavy`. The others in the table above come later.                                                                                                                                                                                                        |
+| `perf/lib/common.js`         | Open-model options (`constant-arrival-rate`): a warm-up phase, then the measured `steady` phase. Requests are tagged by endpoint (`name`), checked for status and envelope; a `409` on a concurrent update counts as a correct answer.                                                                                                   |
+| `perf/scripts/run.sh`        | Interleaves the runs (A1 B1 C1 A2 …), resets `pg_stat_statements` and Redis stats before each run, and saves the k6 summary, the top statements, Redis stats and `docker stats`.                                                                                                                                                         |
+| `perf/scripts/summarize.mjs` | Median run by steady-state p95, the spread over all runs, per-endpoint latency and top statements, as Markdown.                                                                                                                                                                                                                          |
+| `.github/workflows/perf.yml` | The environment: a GitHub runner, Postgres and Redis from `docker-compose.yml`, the **production API image limited to 1 CPU and 1 GiB**, k6 in its official image on the same host. Started by hand (inputs: scale, scenarios, runs, durations) or by pushing to a `perf-run/*` branch. Raw results are a workflow artifact for 30 days. |
+| CI                           | After the integration tests, seeds XS and runs `smoke` for 30 s against the production image (`http_req_failed < 1 %`, `checks > 99 %`).                                                                                                                                                                                                 |
+
+**Client identity.** All traffic comes from one machine, so a per-IP rate limit would throttle the test, not the API. The API runs with `TRUST_PROXY=127.0.0.1` and k6 gives each seeded user its own `X-Forwarded-For` address: rate limiting stays on and applies per simulated client, as it does behind the real proxy.
+
+**Limits of this environment.** A shared runner is noisy, and k6, Postgres and Redis share its CPUs with the API. Compare runs only within one workflow run (same machine), read the spread, and confirm important conclusions on dedicated hardware.
 
 ### Result record
 
