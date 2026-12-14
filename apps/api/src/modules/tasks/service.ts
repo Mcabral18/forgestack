@@ -14,12 +14,14 @@ import type { Clock } from '../../shared/clock.js';
 import { decodeCursor, toPage } from '../../shared/cursor.js';
 import { PG_FOREIGN_KEY_VIOLATION, pgErrorCode } from '../../shared/pg-errors.js';
 import { recordAuditEvent, type AuditAction } from '../audit/index.js';
+import { enqueueNotification } from '../notifications/index.js';
 import {
   findProjectMembership,
   type Actor,
   type Page,
   type ProjectMembership,
 } from '../projects/index.js';
+import { findUserById } from '../users/index.js';
 import { canDeleteTask, canViewTasks, canWriteTasks } from './policies.js';
 import {
   deleteTaskRow,
@@ -155,6 +157,31 @@ export function createTaskService(deps: { db: Db; clock: Clock }) {
     throw error;
   }
 
+  /** Tells the new assignee, unless they assigned the task to themselves. */
+  async function notifyAssignee(
+    tx: DbExecutor,
+    actor: Actor,
+    task: MemberTaskRow,
+    previousAssigneeId: string | null,
+  ): Promise<void> {
+    const assigneeId = task.assigneeId;
+    if (assigneeId === null || assigneeId === previousAssigneeId || assigneeId === actor.userId) {
+      return;
+    }
+    const actorUser = await findUserById(tx, actor.userId);
+    await enqueueNotification(tx, {
+      userId: assigneeId,
+      type: 'task.assigned',
+      data: {
+        projectId: task.projectId,
+        projectName: task.projectName,
+        taskId: task.id,
+        taskTitle: task.title,
+        actorName: actorUser?.displayName ?? '',
+      },
+    });
+  }
+
   function audit(
     executor: DbExecutor,
     actor: Actor,
@@ -216,7 +243,9 @@ export function createTaskService(deps: { db: Db; clock: Clock }) {
             now: clock(),
           });
           await audit(tx, actor, 'task.create', id, { projectId });
-          return toTask(await taskForMember(tx, id, actor.userId));
+          const created = await taskForMember(tx, id, actor.userId);
+          await notifyAssignee(tx, actor, created, null);
+          return toTask(created);
         })
         .catch(mapAssigneeRace);
     },
@@ -243,7 +272,9 @@ export function createTaskService(deps: { db: Db; clock: Clock }) {
             projectId: task.projectId,
             fields: Object.keys(changes),
           });
-          return toTask(await taskForMember(tx, taskId, actor.userId));
+          const updatedTask = await taskForMember(tx, taskId, actor.userId);
+          await notifyAssignee(tx, actor, updatedTask, task.assigneeId);
+          return toTask(updatedTask);
         })
         .catch(mapAssigneeRace);
     },

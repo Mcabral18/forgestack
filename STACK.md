@@ -735,7 +735,7 @@ All developers and AI agents **must**:
 | Staging environment (Vercel + Render + Neon + Upstash) | ✅ Implemented (2026-12-10), see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)                                                                         |
 | Authentication (Phase 2)                               | ✅ Implemented (2026-12-10)                                                                                                                       |
 | Security hardening (Phase 3)                           | ✅ Closed by the owner (2026-12-14): CSRF and rate limiting implemented; helmet/CSP and the security suite skipped; deny-by-default shipped in 4a |
-| Projects, tasks, RBAC (Phase 4)                        | 🟡 In progress: 4a (projects, members, deny-by-default, policies) ✅ merged; 4b (tasks) in review                                                 |
+| Projects, tasks, RBAC (Phase 4)                        | 🟡 In progress: 4a and 4b ✅ merged; 4c (notifications, dashboard, profile, email change) in review                                               |
 | Caching and query optimization (Phase 5)               | 📋 Proposed                                                                                                                                       |
 | Quality: tests, load tests, observability (Phase 6)    | 📋 Proposed                                                                                                                                       |
 | Production readiness (Phase 7)                         | 📋 Proposed                                                                                                                                       |

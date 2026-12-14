@@ -25,7 +25,12 @@ async function drain(deleteBatch: () => Promise<number>): Promise<number> {
 export async function cleanupExpiredAuthData(
   db: Db,
   clock: Clock,
-): Promise<{ sessions: number; verificationTokens: number; resetTokens: number }> {
+): Promise<{
+  sessions: number;
+  verificationTokens: number;
+  resetTokens: number;
+  emailChangeTokens: number;
+}> {
   const now = clock();
   const tokens = (kind: EmailTokenKind) =>
     drain(() => deleteSpentTokens(db, kind, now, BATCH_SIZE));
@@ -33,5 +38,6 @@ export async function cleanupExpiredAuthData(
     sessions: await drain(() => deleteExpiredSessions(db, now, BATCH_SIZE)),
     verificationTokens: await tokens('verification'),
     resetTokens: await tokens('reset'),
+    emailChangeTokens: await tokens('email_change'),
   };
 }

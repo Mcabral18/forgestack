@@ -17,6 +17,7 @@ import {
   cleanupExpiredAuthData,
   createAuthEmailHandlers,
 } from './modules/auth/index.js';
+import { createNotificationHandlers } from './modules/notifications/index.js';
 import { systemClock, type Clock } from './shared/clock.js';
 import { createPeriodicTask, type PeriodicTask } from './shared/periodic-task.js';
 
@@ -37,6 +38,7 @@ export function buildOutboxHandlers(deps: {
       appOrigin: deps.config.appOrigin,
       clock: deps.clock ?? systemClock,
     }),
+    ...createNotificationHandlers({ db: deps.db, clock: deps.clock ?? systemClock }),
     [SEND_EMAIL_JOB]: createSendEmailHandler({
       transport: deps.transport,
       appOrigin: deps.config.appOrigin,

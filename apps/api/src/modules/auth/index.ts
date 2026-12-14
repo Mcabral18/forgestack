@@ -14,6 +14,7 @@ export { AUTH_CLEANUP_INTERVAL_MS, cleanupExpiredAuthData } from './cleanup.js';
 export {
   createAuthEmailHandlers,
   emailLink,
+  SEND_EMAIL_CHANGE_JOB,
   SEND_PASSWORD_RESET_EMAIL_JOB,
   SEND_VERIFICATION_EMAIL_JOB,
 } from './emails.js';

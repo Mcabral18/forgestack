@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   accountExistsTemplate,
+  confirmEmailChangeTemplate,
+  emailChangedTemplate,
+  emailChangeRequestedTemplate,
   escapeHtml,
   passwordChangedTemplate,
   passwordResetTemplate,
@@ -25,6 +28,12 @@ describe('email templates', () => {
     ['reset', passwordResetTemplate({ displayName: hostileName, link })],
     ['changed', passwordChangedTemplate({ displayName: hostileName })],
     ['exists', accountExistsTemplate({ displayName: hostileName, link })],
+    ['confirm email change', confirmEmailChangeTemplate({ displayName: hostileName, link })],
+    [
+      'email change requested',
+      emailChangeRequestedTemplate({ displayName: hostileName, newEmail: 'new@example.com' }),
+    ],
+    ['email changed', emailChangedTemplate({ displayName: hostileName })],
   ])('%s: escapes user data in HTML and keeps plain text readable', (_name, email) => {
     expect(email.html).not.toContain('<script>');
     expect(email.html).toContain('&lt;script&gt;');

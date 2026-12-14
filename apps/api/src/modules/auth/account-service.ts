@@ -5,7 +5,13 @@ import { enqueueOutboxJob } from '../../infrastructure/outbox/index.js';
 import { AppError } from '../../shared/app-error.js';
 import type { Clock } from '../../shared/clock.js';
 import { recordAuditEvent } from '../audit/index.js';
-import { findUserByIdForAuth, setPasswordHash } from '../users/index.js';
+import {
+  findUserByEmailForAuth,
+  findUserByIdForAuth,
+  setDisplayName,
+  setPasswordHash,
+} from '../users/index.js';
+import { SEND_EMAIL_CHANGE_JOB } from './emails.js';
 import type { PasswordHasher } from './password.js';
 import { deleteSessionsOfUser } from './repository.js';
 import { assertPasswordPolicy, type RequestContext } from './service.js';
@@ -129,6 +135,76 @@ export function createAccountService(deps: {
         csrfToken: created.csrfToken,
         user: { id: user.id, email: user.email, displayName: user.displayName, role: user.role },
       };
+    },
+
+    async updateProfile(
+      session: CurrentSession,
+      input: { displayName: string },
+      ctx: RequestContext,
+    ): Promise<SessionUser> {
+      const user = await loadUser(session.userId);
+      await db.transaction(async (tx) => {
+        await setDisplayName(tx, user.id, input.displayName, clock());
+        await recordAuditEvent(tx, {
+          action: 'auth.profile.update',
+          actorId: user.id,
+          resourceType: 'user',
+          resourceId: user.id,
+          metadata: { fields: ['displayName'] },
+          ip: ctx.ip,
+          requestId: ctx.requestId,
+        });
+      });
+      return { id: user.id, email: user.email, displayName: input.displayName, role: user.role };
+    },
+
+    /**
+     * Starts an email change (docs/SECURITY.md → Email change): needs a recent step-up. The
+     * worker sends a confirmation link to the new address, and the old address is told. The
+     * answer is the same whether or not another account has the new address, so this is not
+     * an enumeration oracle; a taken address simply gets no link.
+     */
+    async requestEmailChange(
+      session: CurrentSession,
+      newEmail: string,
+      ctx: RequestContext,
+    ): Promise<void> {
+      assertRecentStepUp(session);
+      const user = await loadUser(session.userId);
+      if (newEmail === user.email) {
+        throw new AppError(
+          'BUSINESS_RULE_VIOLATION',
+          422,
+          'This is already the email address of your account.',
+        );
+      }
+      const taken = (await findUserByEmailForAuth(db, newEmail)) !== null;
+      await db.transaction(async (tx) => {
+        if (!taken) {
+          await enqueueOutboxJob(tx, {
+            type: SEND_EMAIL_CHANGE_JOB,
+            payload: { userId: user.id, newEmail },
+          });
+        }
+        await enqueueOutboxJob(
+          tx,
+          sendEmailJob({
+            template: 'email-change-requested',
+            to: user.email,
+            displayName: user.displayName,
+            newEmail,
+          }),
+        );
+        await recordAuditEvent(tx, {
+          action: 'auth.email.change.request',
+          actorId: user.id,
+          resourceType: 'user',
+          resourceId: user.id,
+          metadata: { outcome: taken ? 'address_taken' : 'link_sent' },
+          ip: ctx.ip,
+          requestId: ctx.requestId,
+        });
+      });
     },
 
     async listSessions(session: CurrentSession): Promise<SessionListItem[]> {

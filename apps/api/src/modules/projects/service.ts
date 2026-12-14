@@ -17,7 +17,8 @@ import { AppError } from '../../shared/app-error.js';
 import type { Clock } from '../../shared/clock.js';
 import { decodeCursor, toPage } from '../../shared/cursor.js';
 import { recordAuditEvent, type AuditAction } from '../audit/index.js';
-import { findActiveUserByEmail } from '../users/index.js';
+import { enqueueNotification } from '../notifications/index.js';
+import { findActiveUserByEmail, findUserById } from '../users/index.js';
 import { can, canManageMember, type ProjectAction } from './policies.js';
 import {
   deleteMember,
@@ -80,7 +81,12 @@ function toMember(row: MemberRow, showEmail: boolean): ProjectMember {
 }
 
 /** A user's role in a project and the project's status, for modules that live inside projects. */
-export type ProjectMembership = { projectId: string; role: ProjectRole; status: ProjectStatus };
+export type ProjectMembership = {
+  projectId: string;
+  name: string;
+  role: ProjectRole;
+  status: ProjectStatus;
+};
 
 /**
  * Public lookup for other modules (tasks): the user's membership, or null when the user is not
@@ -92,7 +98,7 @@ export async function findProjectMembership(
   userId: string,
 ): Promise<ProjectMembership | null> {
   const row = await selectProjectForMember(executor, projectId, userId);
-  return row ? { projectId: row.id, role: row.role, status: row.status } : null;
+  return row ? { projectId: row.id, name: row.name, role: row.role, status: row.status } : null;
 }
 
 export type ProjectService = ReturnType<typeof createProjectService>;
@@ -303,6 +309,16 @@ export function createProjectService(deps: { db: Db; clock: Clock }) {
         await audit(tx, actor, 'project.member.add', projectId, {
           userId: user.id,
           role: input.role,
+        });
+        await enqueueNotification(tx, {
+          userId: user.id,
+          type: 'project.member_added',
+          data: {
+            projectId,
+            projectName: project.name,
+            role: input.role,
+            actorName: (await findUserById(tx, actor.userId))?.displayName ?? '',
+          },
         });
         return toMember(
           {
