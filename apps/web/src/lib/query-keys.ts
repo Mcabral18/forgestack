@@ -9,4 +9,11 @@ export const queryKeys = {
     /** The signed-in user's own sessions (`GET /me/sessions`). */
     sessions: () => ['auth', 'sessions'] as const,
   },
+  projects: {
+    /** Everything about projects: invalidated after any project or membership change. */
+    all: () => ['projects'] as const,
+    list: (status: 'active' | 'archived') => ['projects', 'list', status] as const,
+    detail: (projectId: string) => ['projects', 'detail', projectId] as const,
+    members: (projectId: string) => ['projects', 'members', projectId] as const,
+  },
 } as const;
