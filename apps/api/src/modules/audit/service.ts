@@ -27,6 +27,9 @@ export const AUDIT_ACTIONS = [
   'project.member.role_change',
   'project.member.remove',
   'project.ownership.transfer',
+  'task.create',
+  'task.update',
+  'task.delete',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

@@ -47,8 +47,9 @@
 | Staging email (Phase 2e): Resend SMTP, outbox worker inside the API on Render                                                     | ✅                                 |
 | CSRF enforcement (Phase 3a): Origin / Fetch Metadata on writes, token on authenticated writes                                     | ✅                                 |
 | Rate limiting (Phase 3b): global per IP, auth routes per IP / account / user, fail-closed on Redis errors                         | ✅                                 |
-| Projects and members (Phase 4a): deny-by-default route authentication, `policies.ts`, CRUD + archive, members, ownership transfer | 🟡 in review                       |
-| Tasks, notifications, dashboard, admin, project pages in the SPA, caching, OpenTelemetry                                          | 📋 Not yet ([ROADMAP](ROADMAP.md)) |
+| Projects and members (Phase 4a): deny-by-default route authentication, `policies.ts`, CRUD + archive, members, ownership transfer | ✅                                 |
+| Tasks (Phase 4b): CRUD, assignee rules, filters, full-text search, six sort orders with keyset pagination                         | 🟡 in review                       |
+| Notifications, dashboard, admin, project pages in the SPA, caching, OpenTelemetry                                                 | 📋 Not yet ([ROADMAP](ROADMAP.md)) |
 
 Live staging: web <https://forgestack-gilt.vercel.app> · API <https://forgestack-api.onrender.com>.
 
