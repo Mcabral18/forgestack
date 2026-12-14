@@ -4,10 +4,12 @@ export {
   findUserByEmailForAuth,
   findUserById,
   findUserByIdForAuth,
+  listUsersForAdmin,
   markEmailVerified,
   setDisplayName,
   setPasswordHash,
   setVerifiedEmail,
+  type AdminUserRow,
   type UserRecord,
   type UserWithPassword,
 } from './service.js';

@@ -4,11 +4,13 @@ import {
   insertUser,
   selectUserByEmail,
   selectUserById,
+  selectUsersForAdmin,
   selectUserWithPasswordById,
   updateDisplayName,
   updateEmail,
   updateEmailVerifiedAt,
   updatePasswordHash,
+  type AdminUserRow,
   type UserRecord,
   type UserWithPassword,
 } from './repository.js';
@@ -95,3 +97,12 @@ export async function setVerifiedEmail(
     throw error;
   }
 }
+
+/** For the admin user list (Phase 4d): no password hash, bounded page. */
+export function listUsersForAdmin(
+  db: DbExecutor,
+  input: Parameters<typeof selectUsersForAdmin>[1],
+): Promise<AdminUserRow[]> {
+  return selectUsersForAdmin(db, input);
+}
+export type { AdminUserRow } from './repository.js';

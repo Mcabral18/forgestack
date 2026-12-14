@@ -26,8 +26,15 @@ export const auditLogs = appSchema.table(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    index('audit_logs_actor_id_created_at_idx').on(t.actorId, t.createdAt.desc()),
-    index('audit_logs_created_at_idx').on(t.createdAt),
+    // Admin viewer (Phase 4d): newest first, keyset on (created_at, id), one index per filter.
+    index('audit_logs_actor_id_created_at_id_idx').on(t.actorId, t.createdAt.desc(), t.id.desc()),
+    index('audit_logs_resource_created_at_id_idx').on(
+      t.resourceType,
+      t.resourceId,
+      t.createdAt.desc(),
+      t.id.desc(),
+    ),
+    index('audit_logs_created_at_id_idx').on(t.createdAt.desc(), t.id.desc()),
     check('audit_logs_action_length_check', sql`char_length(action) between 1 and 100`),
     check('audit_logs_metadata_size_check', sql`pg_column_size(metadata) <= 4096`),
     check('audit_logs_request_id_length_check', sql`char_length(request_id) <= 64`),

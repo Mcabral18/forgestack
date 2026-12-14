@@ -49,8 +49,9 @@
 | Rate limiting (Phase 3b): global per IP, auth routes per IP / account / user, fail-closed on Redis errors                         | ✅                                 |
 | Projects and members (Phase 4a): deny-by-default route authentication, `policies.ts`, CRUD + archive, members, ownership transfer | ✅                                 |
 | Tasks (Phase 4b): CRUD, assignee rules, filters, full-text search, six sort orders with keyset pagination                         | ✅                                 |
-| Notifications, dashboard, profile and email change (Phase 4c)                                                                     | 🟡 in review                       |
-| Admin, project pages in the SPA, caching, OpenTelemetry                                                                           | 📋 Not yet ([ROADMAP](ROADMAP.md)) |
+| Notifications, dashboard, profile and email change (Phase 4c)                                                                     | ✅                                 |
+| Admin API (Phase 4d): user list, audit log viewer                                                                                 | 🟡 in review                       |
+| Admin pages, project pages in the SPA, caching, OpenTelemetry                                                                     | 📋 Not yet ([ROADMAP](ROADMAP.md)) |
 
 Live staging: web <https://forgestack-gilt.vercel.app> · API <https://forgestack-api.onrender.com>.
 

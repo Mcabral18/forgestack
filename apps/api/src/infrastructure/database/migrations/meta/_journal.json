@@ -43,6 +43,13 @@
       "when": 1797275272571,
       "tag": "0005_notifications_email_change",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797276177591,
+      "tag": "0006_audit_admin_indexes",
+      "breakpoints": true
     }
   ]
 }
