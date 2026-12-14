@@ -1,4 +1,6 @@
 import { useId, type TextareaHTMLAttributes } from 'react';
+import { cn } from '../lib/cn';
+import { inputClass } from './ui/styles';
 
 type TextAreaFieldProps = Omit<
   TextareaHTMLAttributes<HTMLTextAreaElement>,
@@ -16,8 +18,8 @@ export function TextAreaField({ label, value, onChange, error, ...textarea }: Te
   const errorId = `${id}-error`;
 
   return (
-    <div className="space-y-1">
-      <label htmlFor={id} className="block text-sm font-medium text-slate-800">
+    <div className="space-y-1.5">
+      <label htmlFor={id} className="block text-[13px] font-medium text-fg">
         {label}
       </label>
       <textarea
@@ -30,10 +32,10 @@ export function TextAreaField({ label, value, onChange, error, ...textarea }: Te
         }}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
-        className="block w-full rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900 aria-[invalid=true]:border-red-500"
+        className={cn(inputClass, 'resize-y py-2 leading-relaxed')}
       />
       {error ? (
-        <p id={errorId} className="text-xs text-red-700">
+        <p id={errorId} className="text-xs font-medium text-danger">
           {error}
         </p>
       ) : null}

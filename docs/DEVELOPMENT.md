@@ -53,7 +53,8 @@
 | Admin API (Phase 4d): user list, audit log viewer                                                                                                                   | ✅                                 |
 | Project pages (Phase 4e): project list (active / archived), detail, edit with version conflicts, archive, delete with step-up, members                              | ✅                                 |
 | Task, notification, dashboard and admin pages (Phase 4f): task list / board with URL filters, task editor, notifications menu, dashboard, admin users and audit log | ✅                                 |
-| Phase 4 close-out (4g): strict bodies everywhere (mass assignment), OpenAPI security and error responses checked by a test                                          | 🟡 in review                       |
+| Phase 4 close-out (4g): strict bodies everywhere (mass assignment), OpenAPI security and error responses checked by a test                                          | ✅                                 |
+| UI redesign: design tokens, light/dark themes, app shell, command menu, kanban drag and drop, settings ([DESIGN.md](DESIGN.md))                                     | 🟡 in review                       |
 | Caching, OpenTelemetry                                                                                                                                              | 📋 Not yet ([ROADMAP](ROADMAP.md)) |
 
 Live staging: web <https://forgestack-gilt.vercel.app> · API <https://forgestack-api.onrender.com>.
@@ -159,7 +160,7 @@ So **no build step is needed** while developing or testing. `tsconfig.build.json
 | `infrastructure/**` cannot import `modules/**`                                        | API                       | Dependency direction                                 |
 | `process.env` only in `config/env.ts` and `migrate.ts`                                | API                       | Config validated once                                |
 | `packages/shared` cannot import `node:*` or apps                                      | shared                    | Runs in browser and Node                             |
-| No `localStorage` / `sessionStorage`                                                  | web                       | Never store auth state in web storage                |
+| No `localStorage` / `sessionStorage` (except `lib/storage-pref.ts`, UI preferences)   | web                       | Never store auth state in web storage                |
 | No `dangerouslySetInnerHTML`                                                          | web                       | XSS                                                  |
 | `no-explicit-any`, `no-floating-promises`, `no-misused-promises`, strict-type-checked | everywhere                | Type and async safety                                |
 
@@ -359,10 +360,12 @@ Endpoints under `/api/v1/me` (session required, always scoped to the caller):
 - **API client** (`lib/api-client.ts`): `fetch` with `credentials: 'same-origin'`, JSON bodies, parses the success response with a Zod schema, and turns error envelopes into `ApiError { status, code, requestId, details }`. It adds `X-CSRF-Token` to every non-GET request from a **module variable** (never web storage), and retries once after `403 CSRF_INVALID` by refreshing the token from `GET /auth/session`.
 - **Auth state** (`features/auth/`): the `['auth','session']` query is the only source of truth (`null` = signed out); it also stores the CSRF token. Login and password change put the new user into that query; logout and a password reset call `queryClient.clear()`.
 - **Route guards** (`features/auth/loaders.ts`): `requireSession` redirects to `/login?next=<path>`; `redirectIfSignedIn` keeps signed-in users off login/register. `next` passes through `safeNextPath` (`lib/safe-next.ts`), which accepts only same-origin relative paths. Guards are UX only: the API enforces everything.
-- **Email links:** `/verify-email` and `/reset-password` read `#token=…` once, remove it from the URL and history (`useFragmentToken`), and send `Referrer-Policy: no-referrer` (a `<meta>` tag, plus a `vercel.json` header in staging).
+- **Email links:** `/verify-email`, `/reset-password` and `/confirm-email-change` read `#token=…` once, remove it from the URL and history (`useFragmentToken`), and send `Referrer-Policy: no-referrer` (a `<meta>` tag, plus a `vercel.json` header in staging).
 - **Forms:** controlled inputs + the shared Zod schemas on submit; server `VALIDATION_FAILED` details (for example `too_common`) are mapped back to the field. No form library.
-- **Step-up:** when the API answers `403 REAUTH_REQUIRED`, the sessions list shows a password prompt (`StepUpForm`), calls `POST /auth/reauthenticate`, then retries the action.
-- **Styling:** Tailwind CSS 4 (`@import 'tailwindcss'` in `index.css`), no inline `<style>`, which keeps the CSP strict.
+- **Step-up:** when the API answers `REAUTH_REQUIRED`, the sessions list, the email change and project deletion show a password prompt (`StepUpForm`), calls `POST /auth/reauthenticate`, then retries the action.
+- **Styling:** Tailwind CSS 4 (`@import 'tailwindcss'` in `index.css`) on design tokens with light and dark themes, base components in `components/ui/`, `lucide-react` icons and Inter self-hosted. No inline `<style>`, which keeps the CSP strict. See [DESIGN.md](DESIGN.md).
+- **Layouts:** `app/PublicLayout` (landing, auth, status) and `app/AppShell` (signed in: sidebar, top bar, command menu) are layout routes in `routes/router.tsx`. Unknown URLs render the 404 page.
+- **Session expiry:** `createQueryClient({ onSessionExpired })` (`lib/query-client.ts`) watches every query and mutation. A `401 UNAUTHENTICATED` while a session was cached clears the cache and sends the user to `/login?expired=1&next=…`.
 - **Security headers and CSP** are set by Vercel from `vercel.json`. The CSP allows only `'self'` for scripts, styles and connections.
 
 ---

@@ -3,7 +3,13 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
 import { useSearchParams } from 'react-router';
 import { Alert, ErrorAlert } from '../../components/Alert';
+import { Filter, SearchX } from 'lucide-react';
 import { FormField } from '../../components/FormField';
+import { Avatar } from '../../components/ui/Avatar';
+import { Badge } from '../../components/ui/Badge';
+import { Button } from '../../components/ui/Button';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { SkeletonRows } from '../../components/ui/Skeleton';
 import { LoadMoreButton } from '../../components/LoadMoreButton';
 import { SelectField } from '../../components/SelectField';
 import { adminUsersQuery, readUserFilters, type Filters } from './api';
@@ -11,52 +17,61 @@ import { adminUsersQuery, readUserFilters, type Filters } from './api';
 function UsersTable({ filters }: { filters: Filters }) {
   const users = useInfiniteQuery(adminUsersQuery(filters));
   if (users.isPending) {
-    return <div aria-busy="true" className="h-24 animate-pulse rounded-lg bg-slate-200" />;
+    return <SkeletonRows rows={5} label="Loading" />;
   }
   if (users.isError) return <ErrorAlert error={users.error} />;
   const items = users.data.pages.flatMap((page) => page.data);
   if (items.length === 0) {
     return (
-      <Alert tone="info">
-        <p>No users match these filters.</p>
-      </Alert>
+      <EmptyState icon={<SearchX className="size-5" />} title="No users match these filters." />
     );
   }
   return (
     <div className="space-y-3">
-      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-slate-50 text-slate-600">
+      <div className="overflow-x-auto rounded-xl border border-line bg-surface shadow-xs">
+        <table className="w-full text-left text-[13px]">
+          <thead className="border-b border-line bg-surface-2 text-xs text-fg-muted">
             <tr>
-              <th scope="col" className="p-2 font-medium">
+              <th scope="col" className="px-3 py-2.5 font-medium whitespace-nowrap">
                 Name
               </th>
-              <th scope="col" className="p-2 font-medium">
+              <th scope="col" className="px-3 py-2.5 font-medium whitespace-nowrap">
                 Email
               </th>
-              <th scope="col" className="p-2 font-medium">
+              <th scope="col" className="px-3 py-2.5 font-medium whitespace-nowrap">
                 Role
               </th>
-              <th scope="col" className="p-2 font-medium">
+              <th scope="col" className="px-3 py-2.5 font-medium whitespace-nowrap">
                 Status
               </th>
-              <th scope="col" className="p-2 font-medium">
+              <th scope="col" className="px-3 py-2.5 font-medium whitespace-nowrap">
                 Verified
               </th>
-              <th scope="col" className="p-2 font-medium">
+              <th scope="col" className="px-3 py-2.5 font-medium whitespace-nowrap">
                 Created
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-200">
+          <tbody className="divide-y divide-line">
             {items.map((u) => (
-              <tr key={u.id}>
-                <td className="p-2 break-words">{u.displayName}</td>
-                <td className="p-2 break-all">{u.email}</td>
-                <td className="p-2">{u.role}</td>
-                <td className="p-2">{u.status}</td>
-                <td className="p-2">{u.emailVerifiedAt ? 'Yes' : 'No'}</td>
-                <td className="p-2 whitespace-nowrap">
+              <tr key={u.id} className="hover:bg-surface-hover">
+                <td className="px-3 py-2.5">
+                  <span className="flex items-center gap-2 font-medium break-words text-fg">
+                    <Avatar name={u.displayName} size="sm" />
+                    {u.displayName}
+                  </span>
+                </td>
+                <td className="px-3 py-2.5 break-all text-fg-muted">{u.email}</td>
+                <td className="px-3 py-2.5">
+                  <Badge tone={u.role === 'user' ? 'neutral' : 'accent'}>{u.role}</Badge>
+                </td>
+                <td className="px-3 py-2.5">
+                  <Badge tone={u.status === 'active' ? 'success' : 'danger'} dot>
+                    {u.status}
+                  </Badge>
+                </td>
+                <td className="px-3 py-2.5">{u.emailVerifiedAt ? 'Yes' : 'No'}</td>
+                <td className="px-3 py-2.5 whitespace-nowrap">
                   {new Date(u.createdAt).toLocaleDateString()}
                 </td>
               </tr>
@@ -93,13 +108,13 @@ export function AdminUsersPage() {
 
   return (
     <section aria-labelledby="admin-users" className="space-y-4">
-      <h2 id="admin-users" className="text-lg font-semibold">
+      <h2 id="admin-users" className="sr-only">
         Users
       </h2>
       <form
         role="search"
         onSubmit={onSubmit}
-        className="grid items-end gap-3 rounded-lg border border-slate-200 bg-white p-3 sm:grid-cols-4"
+        className="grid items-end gap-3 rounded-xl border border-line bg-surface p-3 shadow-xs sm:grid-cols-4"
       >
         <FormField label="Email or name" type="search" maxLength={100} value={q} onChange={setQ} />
         <SelectField
@@ -120,12 +135,15 @@ export function AdminUsersPage() {
             ...USER_STATUSES.map((s) => ({ value: s, label: s })),
           ]}
         />
-        <button
-          type="submit"
-          className="rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700"
-        >
-          Apply filters
-        </button>
+        <div className="flex items-end self-stretch">
+          <Button
+            type="submit"
+            variant="primary"
+            icon={<Filter aria-hidden="true" className="size-4" />}
+          >
+            Apply filters
+          </Button>
+        </div>
       </form>
       {error !== null ? (
         <Alert tone="error">

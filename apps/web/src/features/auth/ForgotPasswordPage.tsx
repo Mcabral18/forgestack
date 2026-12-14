@@ -23,9 +23,13 @@ export function ForgotPasswordPage() {
   return (
     <AuthCard
       title="Reset your password"
+      description="We will email you a link to choose a new password."
       footer={
         <p>
-          <Link to="/login" className="font-medium underline">
+          <Link
+            to="/login"
+            className="font-medium text-accent-text underline-offset-4 hover:underline"
+          >
             Back to sign in
           </Link>
         </p>
@@ -39,10 +43,6 @@ export function ForgotPasswordPage() {
       ) : (
         <>
           {request.error ? <ErrorAlert error={request.error} /> : null}
-          <p className="text-sm text-slate-600">
-            Enter the email address of your account and we will send you a link to choose a new
-            password.
-          </p>
           <form noValidate onSubmit={onSubmit} className="space-y-4">
             <FormField
               label="Email"

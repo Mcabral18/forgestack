@@ -7,6 +7,7 @@ import { FormField } from '../../components/FormField';
 import { SubmitButton } from '../../components/SubmitButton';
 import { register } from './api';
 import { AuthCard } from './AuthCard';
+import { PasswordChecklist } from './PasswordChecklist';
 import {
   newPasswordErrors,
   serverFieldErrors,
@@ -49,7 +50,10 @@ export function RegisterPage() {
           <p>{signUp.data}</p>
           <p className="mt-2">The link expires in 24 hours.</p>
         </Alert>
-        <Link to="/login" className="text-sm font-medium underline">
+        <Link
+          to="/login"
+          className="text-[13px] font-medium text-accent-text underline-offset-4 hover:underline"
+        >
           Go to sign in
         </Link>
       </AuthCard>
@@ -60,10 +64,14 @@ export function RegisterPage() {
   return (
     <AuthCard
       title="Create your account"
+      description="Start organising projects and tasks with your team."
       footer={
         <p>
           Already have an account?{' '}
-          <Link to="/login" className="font-medium underline">
+          <Link
+            to="/login"
+            className="font-medium text-accent-text underline-offset-4 hover:underline"
+          >
             Sign in
           </Link>
         </p>
@@ -93,7 +101,6 @@ export function RegisterPage() {
           type="password"
           autoComplete="new-password"
           required
-          hint="At least 12 characters. A few unrelated words make a strong password."
           value={password}
           onChange={setPassword}
           error={fieldErrors.password}
@@ -107,6 +114,7 @@ export function RegisterPage() {
           onChange={setConfirmation}
           error={fieldErrors.confirmation}
         />
+        <PasswordChecklist password={password} confirmation={confirmation} />
         <SubmitButton pending={signUp.isPending} pendingLabel="Creating account…">
           Create account
         </SubmitButton>

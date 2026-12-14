@@ -29,22 +29,32 @@ export function VerifyEmailPage() {
       ) : verify.isSuccess ? (
         <Alert tone="success">
           <p>{verify.data}</p>
-          <Link to="/login" className="mt-2 inline-block font-medium underline">
+          <Link
+            to="/login"
+            className="mt-2 inline-block font-medium text-accent-text underline-offset-4 hover:underline"
+          >
             Sign in
           </Link>
         </Alert>
       ) : verify.isError ? (
         <>
           <ErrorAlert error={verify.error} />
-          <p className="text-sm text-slate-600">
+          <p className="text-[13px] text-fg-muted">
             Links expire after 24 hours and only the newest one works. Sign in to get a new one.
           </p>
-          <Link to="/login" className="text-sm font-medium underline">
+          <Link
+            to="/login"
+            className="text-[13px] font-medium text-accent-text underline-offset-4 hover:underline"
+          >
             Go to sign in
           </Link>
         </>
       ) : (
-        <p role="status" aria-busy="true" className="text-sm text-slate-600">
+        <p
+          role="status"
+          aria-busy="true"
+          className="flex items-center gap-2 text-[13px] text-fg-muted"
+        >
           Confirming your email address…
         </p>
       )}

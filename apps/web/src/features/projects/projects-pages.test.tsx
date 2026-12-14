@@ -113,7 +113,9 @@ describe('ProjectsPage', () => {
     renderRoutes(routes, '/projects');
     await screen.findByText(/no active projects/);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'New project' })[0] as HTMLElement);
+    const dialog = await screen.findByRole('dialog', { name: 'New project' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Create project' }));
     expect(screen.getByLabelText('Name').getAttribute('aria-invalid')).toBe('true');
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
 
@@ -155,7 +157,7 @@ describe('ProjectDetailPage', () => {
       }
       return { status: 200, body: sessionBody };
     });
-    const { container } = renderRoutes(routes, `/projects/${PROJECT_ID}`);
+    const { container } = renderRoutes(routes, `/projects/${PROJECT_ID}?tab=members`);
     expect(await screen.findByText(XSS, { selector: 'p' })).toBeTruthy();
     expect(await screen.findByText(XSS, { selector: 'p.truncate' })).toBeTruthy();
     expect(container.querySelector('img')).toBeNull();
@@ -181,7 +183,7 @@ describe('ProjectDetailPage', () => {
       }
       return { status: 200, body: sessionBody };
     });
-    renderRoutes(routes, `/projects/${PROJECT_ID}`);
+    renderRoutes(routes, `/projects/${PROJECT_ID}?tab=settings`);
     await screen.findByRole('heading', { name: 'Apollo' });
 
     type('Name', 'Artemis');
@@ -220,7 +222,7 @@ describe('ProjectDetailPage', () => {
       }
       return { status: 200, body: sessionBody };
     });
-    renderRoutes(routes, `/projects/${PROJECT_ID}`);
+    renderRoutes(routes, `/projects/${PROJECT_ID}?tab=settings`);
     await screen.findByRole('heading', { name: 'Apollo' });
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete project' }));
@@ -250,13 +252,14 @@ describe('ProjectDetailPage', () => {
       if (key === `DELETE /projects/${PROJECT_ID}/members/${user.id}`) return { status: 204 };
       return { status: 200, body: sessionBody };
     });
-    renderRoutes(routes, `/projects/${PROJECT_ID}`);
+    renderRoutes(routes, `/projects/${PROJECT_ID}?tab=members`);
     await screen.findByText('Olga');
 
     expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Add member' })).toBeNull();
     expect(screen.queryByRole('combobox', { name: /^Role for/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Delete project' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Settings' })).toBeNull();
 
     fireEvent.click(await screen.findByRole('button', { name: 'Leave project' }));
     fireEvent.click(screen.getByRole('button', { name: 'Leave' }));
@@ -289,7 +292,7 @@ describe('ProjectDetailPage', () => {
       }
       return { status: 200, body: sessionBody };
     });
-    renderRoutes(routes, `/projects/${PROJECT_ID}`);
+    renderRoutes(routes, `/projects/${PROJECT_ID}?tab=members`);
     await screen.findByText('bruno@example.com');
 
     // Only Bruno is manageable: not the owner, not yourself.
@@ -327,7 +330,7 @@ describe('ProjectDetailPage', () => {
       }
       return { status: 200, body: sessionBody };
     });
-    renderRoutes(routes, `/projects/${PROJECT_ID}`);
+    renderRoutes(routes, `/projects/${PROJECT_ID}?tab=members`);
     await screen.findByText('bruno@example.com');
     type('Email', 'bruno@example.com');
     fireEvent.click(screen.getByRole('button', { name: 'Add member' }));
@@ -340,10 +343,11 @@ describe('ProjectDetailPage', () => {
       if (key === membersKey) return { status: 200, body: page([me, member()]) };
       return { status: 200, body: sessionBody };
     });
-    renderRoutes(routes, `/projects/${PROJECT_ID}`);
+    renderRoutes(routes, `/projects/${PROJECT_ID}?tab=settings`);
     expect(await screen.findByText(/archived and read-only/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Restore project' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('link', { name: 'Members' }));
     await screen.findByText('bruno@example.com');
     expect(screen.queryByRole('combobox', { name: /^Role for/ })).toBeNull();
   });

@@ -181,6 +181,16 @@ export default defineConfig(
     },
   },
   {
+    // The one place allowed to touch localStorage: UI preferences (theme, sidebar), never
+    // credentials. Reviewed in docs/SECURITY.md → Frontend storage.
+    files: ['apps/web/src/lib/storage-pref.ts'],
+    rules: { 'no-restricted-properties': 'off' },
+  },
+  {
+    files: ['apps/web/public/**/*.js'],
+    languageOptions: { globals: globals.browser },
+  },
+  {
     files: ['apps/web/vite.config.ts'],
     languageOptions: { globals: globals.node },
   },

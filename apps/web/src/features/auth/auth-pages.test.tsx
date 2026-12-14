@@ -29,7 +29,7 @@ describe('LoginPage', () => {
     return renderRoutes(
       [
         { path: '/login', Component: LoginPage },
-        { path: '/account', element: <Here name="account" /> },
+        { path: '/dashboard', element: <Here name="dashboard" /> },
         { path: '/projects', element: <Here name="projects" /> },
       ],
       entry,
@@ -57,7 +57,13 @@ describe('LoginPage', () => {
     type('Email', 'ana@example.com');
     type('Password', PASSWORD);
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
-    expect(await screen.findByText('page:account')).toBeTruthy();
+    expect(await screen.findByText('page:dashboard')).toBeTruthy();
+  });
+
+  it('explains why after the session ended elsewhere', () => {
+    stubApi(() => ({ status: 200, body: sessionBody }));
+    renderLogin('/login?expired=1&next=%2Fprojects');
+    expect(screen.getByText('Your session has ended. Sign in again to continue.')).toBeTruthy();
   });
 
   it('validates with the shared schema before calling the API', () => {

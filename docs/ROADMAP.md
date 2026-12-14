@@ -182,9 +182,9 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 
 ---
 
-## Phase 4 — Core application 🟡
+## Phase 4 — Core application ✅
 
-> **Status:** every acceptance criterion is met; the phase closes when the close-out PR merges. Split into PRs:
+> **Status:** ✅ complete (2026-12-14). Split into PRs:
 >
 > | PR  | Scope                                                                                                                                                   | Status             |
 > | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
@@ -194,7 +194,7 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 > | 4d  | Admin: user list, audit log viewer                                                                                                                      | ✅ Merged (PR #18) |
 > | 4e  | Frontend: projects, members                                                                                                                             | ✅ Merged (PR #19) |
 > | 4f  | Frontend: tasks, notifications, dashboard, admin                                                                                                        | ✅ Merged (PR #20) |
-> | 4g  | Close-out: mass assignment on every body, OpenAPI auth requirements and error responses                                                                 | 🟡 In review       |
+> | 4g  | Close-out: mass assignment on every body, OpenAPI auth requirements and error responses                                                                 | ✅ Merged (PR #21) |
 
 **Goal:** projects, members, tasks, notifications and dashboard with correct RBAC.
 
@@ -227,6 +227,37 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 - Write the task-list query by hand in SQL first, `EXPLAIN` it, then express it in Drizzle and compare the generated SQL.
 - Implement offset pagination too, benchmark deep pages vs keyset on the M dataset, and record the results.
 - (Advanced) Prototype Postgres Row-Level Security for `tasks` in a branch and write an ADR on whether to adopt it.
+
+---
+
+## UI redesign (between Phases 4 and 5) 🟡
+
+> **Status:** 🟡 in review, one PR. Requested by the owner before Phase 5. Frontend only: **no new API, no backend change**, and no feature the API cannot back (no workspaces, activity feed, global search or invented metrics).
+
+**Goal:** a consistent, accessible, responsive interface on a small design system, using the existing API.
+
+**Deliverables**
+
+1. Design tokens (CSS variables) for surfaces, text, borders, accent, status and chart colours, in light and dark themes. A theme menu (light / dark / system) applied before the first paint by an external script (CSP). See [DESIGN.md](DESIGN.md).
+2. Base components in `apps/web/src/components/ui/`: Button, Badge, Card, Dialog (focus trap), Menu (WAI-ARIA menu button), Tabs, Toast, Skeleton, EmptyState, Avatar, PageHeader.
+3. App shell: collapsible sidebar (remembered), mobile drawer, top bar with notifications, theme and search; a command menu (Ctrl/⌘+K) for navigation and actions only.
+4. Redesigned auth pages with a live password checklist, a "session ended" notice after a 401, and 404 and 403 pages.
+5. Dashboard with stat tiles from real data, per-project status bars (validated palette, legend, table) and recent notifications.
+6. Projects as cards with a create dialog; project detail with tabs (tasks, members, settings).
+7. Task board with drag and drop between columns (`PATCH {status, version}`, 409 handled) and a keyboard "Move" menu; task page with a properties panel.
+8. Settings: profile (display name), email change with step-up, and the missing `/confirm-email-change` page for the link the API already sends.
+
+**Acceptance criteria**
+
+- [x] No API or backend file changes; no new endpoint is called. Evidence: the PR diff touches only `apps/web`, docs and lint config.
+- [x] New dependencies limited to the approved `lucide-react` and `@fontsource-variable/inter` (STACK.md §2.3).
+- [x] CSP unchanged (`script-src 'self'; style-src 'self'; font-src 'self'`): no inline script, fonts self-hosted.
+- [x] Text colour pairs meet WCAG 2.2 AA (4.5:1) in both themes; the chart palette is checked for colour-vision deficiency and always comes with labels and a table. Evidence: [DESIGN.md → Colour](DESIGN.md#colour).
+- [x] Keyboard: dialogs trap focus and restore it, Escape closes menus and dialogs, the board has a keyboard alternative to dragging. Evidence: `app-shell.test.tsx`, `tasks-pages.test.tsx` → "moves a card from the keyboard menu".
+- [x] Drag and drop sends the card's `version`; a 409 is reported and the board refreshed (tests in `tasks-pages.test.tsx`).
+- [x] Profile update, email change with step-up, the email-change confirmation and the session-expired handling are tested (`settings.test.tsx`, `auth-pages.test.tsx`).
+- [x] Bundle measured before and after: [perf/results/ui-redesign-bundle.md](../perf/results/ui-redesign-bundle.md).
+- [x] Every existing test still passes, updated only where the markup moved (dialogs, tabs).
 
 ---
 

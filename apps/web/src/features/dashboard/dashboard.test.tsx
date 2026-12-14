@@ -25,29 +25,39 @@ const late = {
   dueDate: '2026-12-01',
 };
 
+const noNotifications = {
+  success: true,
+  data: [],
+  meta: { pagination: { limit: 10, nextCursor: null, hasMore: false } },
+};
+
 describe('DashboardPage', () => {
   const routes = [{ path: '/dashboard', Component: DashboardPage }];
 
   it('shows counts per project and the task lists, with names as text', async () => {
-    stubApi(() => ({
-      status: 200,
-      body: {
-        success: true,
-        data: {
-          ...empty,
-          projects: [
-            {
-              id: PROJECT_ID,
-              name: 'Apollo',
-              role: 'owner',
-              tasksByStatus: { todo: 4, in_progress: 2, done: 7, cancelled: 0 },
+    stubApi((key) =>
+      key.startsWith('GET /notifications')
+        ? { status: 200, body: noNotifications }
+        : {
+            status: 200,
+            body: {
+              success: true,
+              data: {
+                ...empty,
+                projects: [
+                  {
+                    id: PROJECT_ID,
+                    name: 'Apollo',
+                    role: 'owner',
+                    tasksByStatus: { todo: 4, in_progress: 2, done: 7, cancelled: 0 },
+                  },
+                ],
+                myOpenTasks: { items: [late], total: 1000, capped: true },
+                overdue: { items: [late], total: 1, capped: false },
+              },
             },
-          ],
-          myOpenTasks: { items: [late], total: 1000, capped: true },
-          overdue: { items: [late], total: 1, capped: false },
-        },
-      },
-    }));
+          },
+    );
     const { container } = renderRoutes(routes, '/dashboard');
 
     const row = await screen.findByRole('row', { name: /Apollo/ });
@@ -55,16 +65,21 @@ describe('DashboardPage', () => {
       within(row)
         .getAllByRole('cell')
         .map((c) => c.textContent),
-    ).toEqual(['4', '2', '7', '0']);
+    ).toEqual(['4', '2', '7', '0', '54%']);
     expect(screen.getByRole('heading', { name: 'My open tasks (1000+)' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Overdue (1)' })).toBeTruthy();
     expect(screen.getAllByRole('link', { name: XSS })).toHaveLength(2);
     expect(container.querySelector('img')).toBeNull();
     expect(screen.getByText(/Showing the 1 due soonest/)).toBeTruthy();
+    expect(await screen.findByText('Nothing yet.')).toBeTruthy();
   });
 
   it('shows empty states', async () => {
-    stubApi(() => ({ status: 200, body: { success: true, data: empty } }));
+    stubApi((key) =>
+      key.startsWith('GET /notifications')
+        ? { status: 200, body: noNotifications }
+        : { status: 200, body: { success: true, data: empty } },
+    );
     renderRoutes(routes, '/dashboard');
     expect(await screen.findByText('Nothing overdue.')).toBeTruthy();
     expect(screen.getByText('No open tasks assigned to you.')).toBeTruthy();

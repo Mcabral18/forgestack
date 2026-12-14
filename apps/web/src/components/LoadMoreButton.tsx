@@ -1,3 +1,5 @@
+import { Button } from './ui/Button';
+
 /** "Load more" for cursor-paginated lists (`useInfiniteQuery`). Hidden when there is no next page. */
 export function LoadMoreButton({
   hasNextPage,
@@ -10,14 +12,10 @@ export function LoadMoreButton({
 }) {
   if (!hasNextPage) return null;
   return (
-    <button
-      type="button"
-      disabled={isFetchingNextPage}
-      aria-busy={isFetchingNextPage || undefined}
-      onClick={onClick}
-      className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium hover:bg-slate-100 disabled:opacity-50"
-    >
-      {isFetchingNextPage ? 'Loading…' : 'Load more'}
-    </button>
+    <div className="flex justify-center pt-1">
+      <Button size="sm" loading={isFetchingNextPage} onClick={onClick}>
+        {isFetchingNextPage ? 'Loading…' : 'Load more'}
+      </Button>
+    </div>
   );
 }
