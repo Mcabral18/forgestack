@@ -184,7 +184,7 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 
 ## Phase 4 — Core application 🟡
 
-> **Status:** in progress. Split into PRs:
+> **Status:** every acceptance criterion is met; the phase closes when the close-out PR merges. Split into PRs:
 >
 > | PR  | Scope                                                                                                                                                   | Status             |
 > | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
@@ -193,7 +193,8 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 > | 4c  | Notifications (via outbox), dashboard, profile (display name, email change with step-up)                                                                | ✅ Merged (PR #17) |
 > | 4d  | Admin: user list, audit log viewer                                                                                                                      | ✅ Merged (PR #18) |
 > | 4e  | Frontend: projects, members                                                                                                                             | ✅ Merged (PR #19) |
-> | 4f  | Frontend: tasks, notifications, dashboard, admin                                                                                                        | 🟡 In review       |
+> | 4f  | Frontend: tasks, notifications, dashboard, admin                                                                                                        | ✅ Merged (PR #20) |
+> | 4g  | Close-out: mass assignment on every body, OpenAPI auth requirements and error responses                                                                 | 🟡 In review       |
 
 **Goal:** projects, members, tasks, notifications and dashboard with correct RBAC.
 
@@ -213,13 +214,13 @@ Testing is **not** deferred to Phase 6. Every phase ships with its own unit and 
 **Acceptance criteria**
 
 - [x] **IDOR matrix test** passes for every project/task/member/notification endpoint × every role (including non-member → 404). Evidence: `test/integration/projects.int.test.ts`, `tasks.int.test.ts`, `notifications.int.test.ts` (another user's notification → 404), `policies.test.ts` in projects and tasks. Admin endpoints (4d) are covered by their own role check.
-- [ ] Mass assignment attempts rejected (strict schemas) (tests). Projects and tasks ✅ (4a, 4b; `packages/shared/src/tasks.test.ts`).
+- [x] Mass assignment attempts rejected (strict schemas) (tests). Evidence: every request body schema is strict, including the auth ones made strict in 4g: `packages/shared/src/request-bodies.test.ts` tries privilege, ownership, identity and bookkeeping fields on all 19 bodies; `apps/api/test/unit/openapi.test.ts` checks that every documented body has `additionalProperties: false`; `apps/api/test/integration/mass-assignment.int.test.ts` attacks register, login, profile, projects and members through the real routes and proves nothing changed; `tasks.int.test.ts` → "mass assignment".
 - [x] The last owner cannot be removed or demoted. Admins cannot grant `owner` (tests). Evidence: `projects.int.test.ts` → "roles", "members", "keeps exactly one owner when two transfers race".
 - [x] Concurrent edits: a stale `version` → 409 (test). Evidence: `projects.int.test.ts`, `tasks.int.test.ts` → "optimistic concurrency".
 - [x] Every list endpoint enforces `limit ≤ 100` and returns `nextCursor`/`hasMore`. Paging through a seeded list returns every row exactly once, with no duplicates or gaps, even with inserts between pages (test). Evidence: `projects.int.test.ts`, `tasks.int.test.ts` (every sort order at page sizes 1, 2, 3 and 100, and an insert between pages), `notifications.int.test.ts`, `admin.int.test.ts` (users and audit log, page size 1 vs 100).
 - [x] No N+1: task list with assignee names executes a bounded number of queries regardless of page size (query-count test). Evidence: `tasks.int.test.ts` → "no N+1" (2 queries for 2 or 30 rows).
 - [x] Stored XSS payloads render as text in the UI (component test). Evidence: an `<img onerror>` payload in project names and descriptions, member names, task titles and descriptions, notification snapshots, dashboard items, admin user names and audit metadata renders as text with no element created: `projects-pages.test.tsx`, `tasks-pages.test.tsx`, `notifications.test.tsx`, `dashboard.test.tsx`, `admin-pages.test.tsx` in `apps/web/src/features`.
-- [ ] OpenAPI documents every endpoint with auth requirements and error responses.
+- [x] OpenAPI documents every endpoint with auth requirements and error responses. Evidence: `apps/api/test/unit/openapi.test.ts` builds the full route table and checks that the document lists exactly the routes of `app.routeAuth`, that each `security` matches the enforced requirement (session cookie, plus the CSRF header on writes; none or optional on the reviewed public routes), and that each operation documents 429, 401 when authenticated, 400 and 403 on writes, 400 with parameters, all with the error envelope.
 
 **Exercises**
 

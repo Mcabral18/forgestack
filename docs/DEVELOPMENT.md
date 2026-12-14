@@ -52,7 +52,8 @@
 | Notifications, dashboard, profile and email change (Phase 4c)                                                                                                       | ✅                                 |
 | Admin API (Phase 4d): user list, audit log viewer                                                                                                                   | ✅                                 |
 | Project pages (Phase 4e): project list (active / archived), detail, edit with version conflicts, archive, delete with step-up, members                              | ✅                                 |
-| Task, notification, dashboard and admin pages (Phase 4f): task list / board with URL filters, task editor, notifications menu, dashboard, admin users and audit log | 🟡 in review                       |
+| Task, notification, dashboard and admin pages (Phase 4f): task list / board with URL filters, task editor, notifications menu, dashboard, admin users and audit log | ✅                                 |
+| Phase 4 close-out (4g): strict bodies everywhere (mass assignment), OpenAPI security and error responses checked by a test                                          | 🟡 in review                       |
 | Caching, OpenTelemetry                                                                                                                                              | 📋 Not yet ([ROADMAP](ROADMAP.md)) |
 
 Live staging: web <https://forgestack-gilt.vercel.app> · API <https://forgestack-api.onrender.com>.

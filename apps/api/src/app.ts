@@ -4,7 +4,6 @@ import swaggerUi from '@fastify/swagger-ui';
 import underPressure from '@fastify/under-pressure';
 import Fastify, { LogController, type FastifyInstance } from 'fastify';
 import {
-  jsonSchemaTransform,
   serializerCompiler,
   validatorCompiler,
   type ZodTypeProvider,
@@ -16,6 +15,7 @@ import type { Config } from './config/env.js';
 import { createDatabase, type Database } from './infrastructure/database/client.js';
 import { buildLoggerOptions, REDACT_PATHS } from './infrastructure/logging/logger.js';
 import { createRedis, type RedisConnection } from './infrastructure/redis/client.js';
+import { sessionCookieName } from './modules/auth/cookies.js';
 import { accountRoutes, authRoutes, createAuth, STEP_UP_WINDOW_MS } from './modules/auth/index.js';
 import { adminRoutes, createAdminService } from './modules/admin/index.js';
 import { createDashboardService, dashboardRoutes } from './modules/dashboard/index.js';
@@ -26,6 +26,7 @@ import { createTaskService, taskRoutes } from './modules/tasks/index.js';
 import { createOutbox, type RunningOutbox } from './outbox-handlers.js';
 import { authenticatePlugin } from './plugins/authenticate.js';
 import { csrfPlugin } from './plugins/csrf.js';
+import { openApiTransform, securitySchemes } from './plugins/openapi.js';
 import { errorHandlerPlugin } from './plugins/error-handler.js';
 import { RATE_LIMIT_POLICY, rateLimitPlugin, type RateLimitPolicy } from './plugins/rate-limit.js';
 import { healthPlugin } from './plugins/health.js';
@@ -200,8 +201,9 @@ export function buildApp({
     openapi: {
       openapi: '3.1.0',
       info: { title: 'ForgeStack API', version: '0.1.0' },
+      components: { securitySchemes: securitySchemes(sessionCookieName(config.isProduction)) },
     },
-    transform: jsonSchemaTransform,
+    transform: openApiTransform,
   });
   if (config.enableApiDocs) {
     void app.register(swaggerUi, { routePrefix: '/api/docs' });

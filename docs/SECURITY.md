@@ -145,7 +145,7 @@ Layered (see [STACK.md §11.3](../STACK.md#113-csrf-defence-layered)): `SameSite
 - Every resource query is **scoped by the actor**: `JOIN project_members m ON m.project_id = t.project_id AND m.user_id = $actor`. There is no fetch-then-check path.
 - A resource outside the actor's scope returns **404** (no existence oracle).
 - Mutations re-check membership **inside the transaction** (TOCTOU-safe), with `SELECT … FOR UPDATE` where needed.
-- Mass assignment: Zod schemas are `.strict()`, so fields like `role`, `projectId`, `createdBy` and `version` are not client-writable unless explicitly allowed.
+- Mass assignment: Zod schemas are `.strict()`, so fields like `role`, `projectId`, `createdBy` and `version` are not client-writable unless explicitly allowed. Every request body is strict (400 `VALIDATION_FAILED`, issue `unrecognized_keys`); `packages/shared/src/request-bodies.test.ts`, the OpenAPI test and `mass-assignment.int.test.ts` enforce it.
 - Member management: a user can grant or revoke only roles **≤ their own**. The last owner cannot be removed or demoted.
 - UUIDv7 IDs are **not** a security control. Tests assume IDs are known to the attacker.
 - Adding a member by email tells an owner or admin whether an active account has that address (404 otherwise). This is an accepted, audited enumeration path limited to people who manage a project, under the per-user write limit.

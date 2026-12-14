@@ -589,7 +589,7 @@ Error codes are a closed enum in `@forgestack/shared/errors`. Stack traces, SQL,
 
 ### 12.5 Other conventions
 
-- **Auth requirement** is declared per route (`config: { auth: 'required' | 'optional' | 'none', permission?: '…' }`) and documented in OpenAPI (`security: [{ cookieAuth: [] }]`).
+- **Auth requirement** is declared per route (`config: { auth: 'required' | 'optional' | 'none', permission?: '…' }`) and documented in OpenAPI (`security: [{ sessionCookie: [] }]`, plus `csrfToken` on writes; `plugins/openapi.ts`).
 - **Rate limit** declared per route (`config: { rateLimit: … }`), defaults in [docs/SECURITY.md](docs/SECURITY.md#rate-limiting-policy).
 - **Idempotency:** `PATCH`/`PUT`/`DELETE` are idempotent by design. Non-idempotent creates may later accept `Idempotency-Key` (roadmap exercise).
 - **Optimistic concurrency:** mutable resources carry `version` (int). `PATCH` requires `If-Match: "<version>"` or a `version` field and returns `409 VERSION_CONFLICT` on mismatch.
@@ -728,17 +728,17 @@ All developers and AI agents **must**:
 
 ## 20. Implementation status tracker
 
-| Area                                                   | Status                                                                                                                                            |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Documentation baseline (this file + `docs/*`)          | ✅ Implemented (2026-12-09)                                                                                                                       |
-| Monorepo, tooling, Docker dev env (Phase 1)            | 🟡 In progress: CI green; awaiting the owner's local Docker run (clean clone + `docker compose ps`)                                               |
-| Staging environment (Vercel + Render + Neon + Upstash) | ✅ Implemented (2026-12-10), see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)                                                                         |
-| Authentication (Phase 2)                               | ✅ Implemented (2026-12-10)                                                                                                                       |
-| Security hardening (Phase 3)                           | ✅ Closed by the owner (2026-12-14): CSRF and rate limiting implemented; helmet/CSP and the security suite skipped; deny-by-default shipped in 4a |
-| Projects, tasks, RBAC (Phase 4)                        | 🟡 In progress: 4a–4e ✅ merged (API complete; project and member pages); 4f (task, notification, dashboard, admin pages) in review               |
-| Caching and query optimization (Phase 5)               | 📋 Proposed                                                                                                                                       |
-| Quality: tests, load tests, observability (Phase 6)    | 📋 Proposed                                                                                                                                       |
-| Production readiness (Phase 7)                         | 📋 Proposed                                                                                                                                       |
-| MFA (Phase 8, optional)                                | 📋 Proposed                                                                                                                                       |
+| Area                                                   | Status                                                                                                                                                                  |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Documentation baseline (this file + `docs/*`)          | ✅ Implemented (2026-12-09)                                                                                                                                             |
+| Monorepo, tooling, Docker dev env (Phase 1)            | 🟡 In progress: CI green; awaiting the owner's local Docker run (clean clone + `docker compose ps`)                                                                     |
+| Staging environment (Vercel + Render + Neon + Upstash) | ✅ Implemented (2026-12-10), see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)                                                                                               |
+| Authentication (Phase 2)                               | ✅ Implemented (2026-12-10)                                                                                                                                             |
+| Security hardening (Phase 3)                           | ✅ Closed by the owner (2026-12-14): CSRF and rate limiting implemented; helmet/CSP and the security suite skipped; deny-by-default shipped in 4a                       |
+| Projects, tasks, RBAC (Phase 4)                        | 🟡 In progress: 4a–4f ✅ merged (API and SPA complete); 4g close-out (mass assignment on every body, OpenAPI auth and errors) in review; every acceptance criterion met |
+| Caching and query optimization (Phase 5)               | 📋 Proposed                                                                                                                                                             |
+| Quality: tests, load tests, observability (Phase 6)    | 📋 Proposed                                                                                                                                                             |
+| Production readiness (Phase 7)                         | 📋 Proposed                                                                                                                                                             |
+| MFA (Phase 8, optional)                                | 📋 Proposed                                                                                                                                                             |
 
 Phase details and acceptance criteria: [docs/ROADMAP.md](docs/ROADMAP.md).
