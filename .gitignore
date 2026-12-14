@@ -22,6 +22,9 @@ pnpm-debug.log*
 
 # Performance raw outputs (summaries in perf/results/*.md are committed)
 perf/results/*.json
+perf/out/
+# Load-test session tokens written by perf:seed (local database only)
+perf/.data/
 
 # Editors / OS
 .vscode/*

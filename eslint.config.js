@@ -53,8 +53,19 @@ export default defineConfig(
 
   {
     // Plain JS config files are not type-checked.
-    files: ['**/*.js'],
+    files: ['**/*.js', '**/*.mjs'],
     extends: [tseslint.configs.disableTypeChecked],
+  },
+  {
+    // k6 load-test scripts run in k6's JavaScript runtime, not Node or a browser.
+    files: ['perf/lib/**/*.js', 'perf/scenarios/**/*.js'],
+    languageOptions: {
+      globals: { __ENV: 'readonly', __VU: 'readonly', __ITER: 'readonly', open: 'readonly' },
+    },
+  },
+  {
+    files: ['perf/scripts/**/*.mjs'],
+    languageOptions: { globals: globals.node },
   },
 
   // --- API (Node) -------------------------------------------------------------------------
