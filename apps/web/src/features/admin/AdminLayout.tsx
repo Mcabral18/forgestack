@@ -1,23 +1,34 @@
-import { NavLink, Outlet } from 'react-router';
-
-const tabClass = ({ isActive }: { isActive: boolean }) =>
-  `rounded-md px-3 py-1.5 text-sm font-medium ${
-    isActive ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-200'
-  }`;
+import { ScrollText, Users } from 'lucide-react';
+import { Outlet, useLocation } from 'react-router';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { TabLinks } from '../../components/ui/Tabs';
 
 export function AdminLayout() {
+  const { pathname } = useLocation();
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight">Admin</h1>
-        <nav aria-label="Admin" className="flex gap-1">
-          <NavLink to="/admin/users" className={tabClass}>
-            Users
-          </NavLink>
-          <NavLink to="/admin/audit-logs" className={tabClass}>
-            Audit log
-          </NavLink>
-        </nav>
+    <div>
+      <PageHeader
+        title="Admin"
+        description="Accounts and the audit trail. Read-only; each listing here is itself recorded in the audit log."
+      />
+      <div className="mb-6">
+        <TabLinks
+          label="Admin"
+          tabs={[
+            {
+              label: 'Users',
+              to: '/admin/users',
+              active: pathname.startsWith('/admin/users'),
+              icon: <Users aria-hidden="true" className="size-4" />,
+            },
+            {
+              label: 'Audit log',
+              to: '/admin/audit-logs',
+              active: pathname.startsWith('/admin/audit-logs'),
+              icon: <ScrollText aria-hidden="true" className="size-4" />,
+            },
+          ]}
+        />
       </div>
       <Outlet />
     </div>

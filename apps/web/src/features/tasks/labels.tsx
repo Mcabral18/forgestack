@@ -1,4 +1,6 @@
 import type { TaskStatus } from '@forgestack/shared';
+import { Badge, type BadgeTone } from '../../components/ui/Badge';
+import { cn } from '../../lib/cn';
 
 export const STATUS_LABELS: Record<TaskStatus, string> = {
   todo: 'To do',
@@ -13,31 +15,52 @@ export function priorityLabel(priority: number): string {
   return PRIORITY_LABELS[priority] ?? String(priority);
 }
 
-const statusStyles: Record<TaskStatus, string> = {
-  todo: 'bg-slate-100 text-slate-800',
-  in_progress: 'bg-sky-100 text-sky-900',
-  done: 'bg-emerald-100 text-emerald-900',
-  cancelled: 'bg-slate-200 text-slate-600 line-through',
+const statusTones: Record<TaskStatus, BadgeTone> = {
+  todo: 'neutral',
+  in_progress: 'info',
+  done: 'success',
+  cancelled: 'neutral',
 };
 
 export function StatusBadge({ status }: { status: TaskStatus }) {
   return (
-    <span className={`rounded px-1.5 py-0.5 text-xs font-medium ${statusStyles[status]}`}>
+    <Badge
+      tone={statusTones[status]}
+      dot
+      className={status === 'cancelled' ? 'line-through' : undefined}
+    >
       {STATUS_LABELS[status]}
-    </span>
+    </Badge>
   );
 }
 
 const priorityStyles = [
-  'text-slate-500',
-  'text-slate-700',
-  'text-amber-800 font-medium',
-  'text-red-700 font-semibold',
+  'text-fg-subtle',
+  'text-fg-muted',
+  'text-warning font-medium',
+  'text-danger font-semibold',
 ];
 
+const BAR_HEIGHTS = ['h-1', 'h-1.5', 'h-2', 'h-3'];
+
+/** Priority as text plus a bar glyph (never colour alone). */
 export function PriorityText({ priority }: { priority: number }) {
   return (
-    <span className={`text-xs ${priorityStyles[priority] ?? ''}`}>{priorityLabel(priority)}</span>
+    <span className={cn('inline-flex items-center gap-1 text-xs', priorityStyles[priority])}>
+      <span aria-hidden="true" className="inline-flex h-3 items-end gap-px">
+        {[0, 1, 2, 3].map((level) => (
+          <span
+            key={level}
+            className={cn(
+              'w-[3px] rounded-[1px]',
+              BAR_HEIGHTS[level],
+              level <= priority ? 'bg-current' : 'bg-line-strong',
+            )}
+          />
+        ))}
+      </span>
+      {priorityLabel(priority)}
+    </span>
   );
 }
 

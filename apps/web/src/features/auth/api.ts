@@ -1,5 +1,6 @@
 import {
   acceptedResponseSchema,
+  profileResponseSchema,
   revokedSessionsResponseSchema,
   sessionListResponseSchema,
   sessionResponseSchema,
@@ -140,4 +141,32 @@ export async function revokeSession(id: string): Promise<void> {
 export async function revokeOtherSessions(): Promise<number> {
   return (await apiRequest('/me/sessions', revokedSessionsResponseSchema, { method: 'DELETE' }))
     .data.revoked;
+}
+
+export async function updateProfile(
+  queryClient: QueryClient,
+  displayName: string,
+): Promise<SessionUser> {
+  const res = await apiRequest('/me/profile', profileResponseSchema, {
+    method: 'PATCH',
+    body: { displayName },
+  });
+  queryClient.setQueryData(queryKeys.auth.session(), res.data.user);
+  return res.data.user;
+}
+
+/** Needs a recent step-up (`REAUTH_REQUIRED` otherwise). The answer never says if the address is taken. */
+export async function requestEmailChange(newEmail: string): Promise<string> {
+  return (
+    await apiRequest('/me/email', acceptedResponseSchema, { method: 'POST', body: { newEmail } })
+  ).data.message;
+}
+
+export async function confirmEmailChange(queryClient: QueryClient, token: string): Promise<string> {
+  const res = await apiRequest('/auth/email-change/confirm', acceptedResponseSchema, {
+    method: 'POST',
+    body: { token },
+  });
+  await queryClient.invalidateQueries({ queryKey: queryKeys.auth.session() });
+  return res.data.message;
 }

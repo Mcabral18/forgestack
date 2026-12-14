@@ -2,6 +2,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider, type RouteObject } from 'react-router';
 import { vi } from 'vitest';
+import { ToastProvider } from '../components/ui/Toast';
+import { ThemeProvider } from '../lib/theme';
 
 /** A route table rendered in memory, with a fresh query client (no retries in tests). */
 export function renderRoutes(
@@ -15,9 +17,13 @@ export function renderRoutes(
     initialEntries: [initialEntry],
   });
   const view = render(
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>,
+    <ThemeProvider>
+      <ToastProvider>
+        <QueryClientProvider client={queryClient}>
+          <RouterProvider router={router} />
+        </QueryClientProvider>
+      </ToastProvider>
+    </ThemeProvider>,
   );
   return { ...view, router, queryClient };
 }

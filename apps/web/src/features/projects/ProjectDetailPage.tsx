@@ -1,11 +1,26 @@
 import { updateProjectBodySchema, type Project } from '@forgestack/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import {
+  Archive,
+  ArchiveRestore,
+  ArrowLeft,
+  ListTodo,
+  Settings,
+  Trash2,
+  Users,
+} from 'lucide-react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { Alert, ErrorAlert } from '../../components/Alert';
 import { ConfirmButton } from '../../components/ConfirmButton';
 import { FormField } from '../../components/FormField';
-import { SubmitButton } from '../../components/SubmitButton';
+import { Button } from '../../components/ui/Button';
+import { Badge } from '../../components/ui/Badge';
+import { Card, CardHeader } from '../../components/ui/Card';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { Skeleton } from '../../components/ui/Skeleton';
+import { TabLinks } from '../../components/ui/Tabs';
+import { useToast } from '../../components/ui/Toast';
 import { TextAreaField } from '../../components/TextAreaField';
 import { ApiError } from '../../lib/api-client';
 import { queryKeys } from '../../lib/query-keys';
@@ -15,6 +30,7 @@ import { deleteProject, projectQuery, setProjectStatus, updateProject } from './
 import { TasksSection } from '../tasks/TasksSection';
 import { MembersSection } from './MembersSection';
 import { canEditProject, isOwner } from './permissions';
+import { ProjectMark } from './ProjectMark';
 import { RoleBadge } from './RoleBadge';
 
 type Field = 'name' | 'description';
@@ -26,12 +42,14 @@ function EditProjectForm({ project }: { project: Project }) {
   const [name, setName] = useState(project.name);
   const [description, setDescription] = useState(project.description);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors<Field>>({});
+  const toast = useToast();
 
   const save = useMutation({
     mutationFn: (body: { name: string; description: string; version: number }) =>
       updateProject(project.id, body),
     onSuccess: async (updated) => {
       queryClient.setQueryData(queryKeys.projects.detail(project.id), updated);
+      toast.success('Saved.');
       await queryClient.invalidateQueries({ queryKey: ['projects', 'list'] });
     },
     onError: async (error) => {
@@ -60,46 +78,47 @@ function EditProjectForm({ project }: { project: Project }) {
   }
 
   return (
-    <section aria-labelledby="edit-project" className="space-y-3">
-      <h2 id="edit-project" className="text-lg font-semibold">
-        Details
-      </h2>
-      {save.isSuccess ? (
-        <Alert tone="success">
-          <p>Saved.</p>
-        </Alert>
-      ) : null}
-      {isCode(save.error, 'VERSION_CONFLICT') ? (
-        <Alert tone="error">
-          <p>
-            Someone else changed this project while you were editing. The latest version is now
-            loaded; review your changes and save again to overwrite it.
-          </p>
-        </Alert>
-      ) : save.error && Object.keys(fieldErrors).length === 0 ? (
-        <ErrorAlert error={save.error} />
-      ) : null}
-      <form noValidate onSubmit={onSubmit} className="max-w-md space-y-3">
-        <FormField
-          label="Name"
-          required
-          maxLength={100}
-          value={name}
-          onChange={setName}
-          error={fieldErrors.name}
-        />
-        <TextAreaField
-          label="Description"
-          maxLength={2000}
-          value={description}
-          onChange={setDescription}
-          error={fieldErrors.description}
-        />
-        <SubmitButton pending={save.isPending} pendingLabel="Saving…">
-          Save changes
-        </SubmitButton>
-      </form>
-    </section>
+    <Card as="section" aria-labelledby="edit-project">
+      <CardHeader
+        id="edit-project"
+        title="Details"
+        description="The name and description everyone in the project sees."
+      />
+      <div className="space-y-4 p-4">
+        {isCode(save.error, 'VERSION_CONFLICT') ? (
+          <Alert tone="error">
+            <p>
+              Someone else changed this project while you were editing. The latest version is now
+              loaded; review your changes and save again to overwrite it.
+            </p>
+          </Alert>
+        ) : save.error && Object.keys(fieldErrors).length === 0 ? (
+          <ErrorAlert error={save.error} />
+        ) : null}
+        <form noValidate onSubmit={onSubmit} className="max-w-xl space-y-4">
+          <FormField
+            label="Name"
+            required
+            maxLength={100}
+            value={name}
+            onChange={setName}
+            error={fieldErrors.name}
+          />
+          <TextAreaField
+            label="Description"
+            maxLength={2000}
+            value={description}
+            onChange={setDescription}
+            error={fieldErrors.description}
+          />
+          <div className="flex justify-end">
+            <Button type="submit" variant="primary" size="sm" loading={save.isPending}>
+              Save changes
+            </Button>
+          </div>
+        </form>
+      </div>
+    </Card>
   );
 }
 
@@ -143,63 +162,85 @@ function OwnerActions({ project }: { project: Project }) {
     toggleStatus.error ?? (isCode(remove.error, 'REAUTH_REQUIRED') ? null : remove.error);
 
   return (
-    <section aria-labelledby="owner-actions" className="space-y-3">
-      <h2 id="owner-actions" className="text-lg font-semibold">
-        Owner actions
-      </h2>
-      {error ? (
-        <ErrorAlert
-          error={error}
-          message={
-            isCode(error, 'VERSION_CONFLICT')
-              ? 'The project changed in the meantime. The latest version is now loaded; try again.'
-              : undefined
-          }
-        />
-      ) : null}
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          disabled={toggleStatus.isPending}
-          onClick={() => {
-            toggleStatus.mutate();
-          }}
-          className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium hover:bg-slate-100 disabled:opacity-50"
-        >
-          {project.status === 'active' ? 'Archive project' : 'Restore project'}
-        </button>
-        <ConfirmButton
-          label="Delete project"
-          question="Delete this project and all its tasks? This cannot be undone."
-          confirmLabel="Delete"
-          disabled={remove.isPending}
-          onConfirm={() => {
-            remove.mutate();
-          }}
-        />
+    <Card as="section" aria-labelledby="owner-actions" className="border-danger/30">
+      <CardHeader
+        id="owner-actions"
+        title="Owner actions"
+        description="Archiving makes the project read-only for everyone. Deleting removes it and all its tasks."
+      />
+      <div className="space-y-3 p-4">
+        {error ? (
+          <ErrorAlert
+            error={error}
+            message={
+              isCode(error, 'VERSION_CONFLICT')
+                ? 'The project changed in the meantime. The latest version is now loaded; try again.'
+                : undefined
+            }
+          />
+        ) : null}
+        <div className="flex flex-wrap gap-2">
+          <Button
+            size="sm"
+            loading={toggleStatus.isPending}
+            icon={
+              project.status === 'active' ? (
+                <Archive className="size-4" aria-hidden="true" />
+              ) : (
+                <ArchiveRestore className="size-4" aria-hidden="true" />
+              )
+            }
+            onClick={() => {
+              toggleStatus.mutate();
+            }}
+          >
+            {project.status === 'active' ? 'Archive project' : 'Restore project'}
+          </Button>
+          <ConfirmButton
+            label="Delete project"
+            variant="danger"
+            icon={<Trash2 className="size-4" aria-hidden="true" />}
+            description="Everyone loses access immediately. You will be asked for your password."
+            question="Delete this project and all its tasks? This cannot be undone."
+            confirmLabel="Delete"
+            disabled={remove.isPending}
+            onConfirm={() => {
+              remove.mutate();
+            }}
+          />
+        </div>
+        {stepUp ? (
+          <StepUpForm
+            onConfirmed={() => {
+              setStepUp(false);
+              remove.mutate();
+            }}
+            onCancel={() => {
+              setStepUp(false);
+              remove.reset();
+            }}
+          />
+        ) : null}
       </div>
-      {stepUp ? (
-        <StepUpForm
-          onConfirmed={() => {
-            setStepUp(false);
-            remove.mutate();
-          }}
-          onCancel={() => {
-            setStepUp(false);
-            remove.reset();
-          }}
-        />
-      ) : null}
-    </section>
+    </Card>
   );
 }
 
+type Tab = 'tasks' | 'members' | 'settings';
+
 export function ProjectDetailPage() {
   const { projectId = '' } = useParams();
+  const [searchParams] = useSearchParams();
   const project = useQuery(projectQuery(projectId));
 
   if (project.isPending) {
-    return <div aria-busy="true" className="h-40 animate-pulse rounded-lg bg-slate-200" />;
+    return (
+      <div aria-busy="true" aria-label="Loading project" className="space-y-4">
+        <Skeleton className="h-4 w-40" />
+        <Skeleton className="h-9 w-72" />
+        <Skeleton className="h-64" />
+      </div>
+    );
   }
   if (project.isError) {
     // A non-member gets 404, the same as a project that does not exist.
@@ -207,13 +248,17 @@ export function ProjectDetailPage() {
       project.error instanceof ApiError &&
       (project.error.status === 404 || project.error.code === 'VALIDATION_FAILED');
     return (
-      <div className="space-y-3">
+      <div className="max-w-xl space-y-4">
         <ErrorAlert
           error={project.error}
           message={notFound ? 'This project does not exist or you are not a member.' : undefined}
         />
-        <Link to="/projects" className="text-sm font-medium underline">
-          ← Back to projects
+        <Link
+          to="/projects"
+          className="inline-flex items-center gap-1.5 text-[13px] font-medium text-accent-text hover:underline"
+        >
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          Back to projects
         </Link>
       </div>
     );
@@ -221,38 +266,80 @@ export function ProjectDetailPage() {
 
   const data = project.data;
   const active = data.status === 'active';
+  const canEdit = active && canEditProject(data.role);
+  const hasSettings = canEdit || isOwner(data.role);
+  const requested = searchParams.get('tab');
+  const tab: Tab =
+    requested === 'members' || (requested === 'settings' && hasSettings) ? requested : 'tasks';
+  const base = `/projects/${data.id}`;
+
   return (
-    <div className="space-y-10">
-      <header className="space-y-2">
-        <Link to="/projects" className="text-sm font-medium text-slate-600 underline">
-          ← Projects
-        </Link>
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight break-words">{data.name}</h1>
-          <RoleBadge role={data.role} />
-          {active ? null : (
-            <span className="rounded bg-slate-200 px-1.5 py-0.5 text-xs font-medium text-slate-700">
-              archived
-            </span>
-          )}
-        </div>
-        {data.description ? (
-          <p className="max-w-prose whitespace-pre-line text-slate-600">{data.description}</p>
-        ) : null}
-        {active ? null : (
+    <div>
+      <PageHeader
+        breadcrumbs={[{ label: 'Projects', to: '/projects' }, { label: data.name }]}
+        title={
+          <span className="flex items-center gap-3">
+            <ProjectMark name={data.name} size="lg" />
+            {data.name}
+          </span>
+        }
+        meta={
+          <>
+            <RoleBadge role={data.role} />
+            {active ? null : <Badge>archived</Badge>}
+          </>
+        }
+        description={
+          data.description ? <p className="whitespace-pre-line">{data.description}</p> : undefined
+        }
+      />
+      {active ? null : (
+        <div className="mb-5">
           <Alert tone="info">
             <p>This project is archived and read-only. The owner can restore it.</p>
           </Alert>
-        )}
-      </header>
-
-      <TasksSection project={data} />
-      {active && canEditProject(data.role) ? (
-        // Not keyed by version: after a conflict the form keeps the user's unsaved edits.
-        <EditProjectForm project={data} />
+        </div>
+      )}
+      <div className="mb-6">
+        <TabLinks
+          label="Project sections"
+          tabs={[
+            {
+              label: 'Tasks',
+              to: base,
+              active: tab === 'tasks',
+              icon: <ListTodo aria-hidden="true" className="size-4" />,
+            },
+            {
+              label: 'Members',
+              to: `${base}?tab=members`,
+              active: tab === 'members',
+              icon: <Users aria-hidden="true" className="size-4" />,
+            },
+            ...(hasSettings
+              ? [
+                  {
+                    label: 'Settings',
+                    to: `${base}?tab=settings`,
+                    active: tab === 'settings',
+                    icon: <Settings aria-hidden="true" className="size-4" />,
+                  },
+                ]
+              : []),
+          ]}
+        />
+      </div>
+      {tab === 'tasks' ? <TasksSection project={data} /> : null}
+      {tab === 'members' ? <MembersSection project={data} /> : null}
+      {tab === 'settings' ? (
+        <div className="max-w-3xl space-y-6">
+          {canEdit ? (
+            // Not keyed by version: after a conflict the form keeps the user's unsaved edits.
+            <EditProjectForm project={data} />
+          ) : null}
+          {isOwner(data.role) ? <OwnerActions project={data} /> : null}
+        </div>
       ) : null}
-      <MembersSection project={data} />
-      {isOwner(data.role) ? <OwnerActions project={data} /> : null}
     </div>
   );
 }

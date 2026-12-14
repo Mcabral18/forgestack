@@ -1,7 +1,9 @@
 import { useMutation } from '@tanstack/react-query';
+import { ShieldAlert } from 'lucide-react';
 import { useState, type SubmitEvent } from 'react';
 import { ErrorAlert } from '../../components/Alert';
 import { FormField } from '../../components/FormField';
+import { Button } from '../../components/ui/Button';
 import { ApiError } from '../../lib/api-client';
 import { reauthenticate } from './api';
 
@@ -36,9 +38,10 @@ export function StepUpForm({
       noValidate
       onSubmit={onSubmit}
       aria-label="Confirm your password"
-      className="max-w-sm space-y-3 rounded-lg border border-amber-200 bg-amber-50 p-4"
+      className="max-w-sm animate-pop-in space-y-3 rounded-lg border border-warning/30 bg-warning-soft p-4"
     >
-      <p className="text-sm text-amber-900">
+      <p className="flex items-start gap-2 text-[13px] text-fg">
+        <ShieldAlert aria-hidden="true" className="mt-px size-4 shrink-0 text-warning" />
         For your security, enter your password again to continue.
       </p>
       {confirm.error && !wrong ? <ErrorAlert error={confirm.error} /> : null}
@@ -53,20 +56,12 @@ export function StepUpForm({
         error={wrong ? 'The password is incorrect.' : undefined}
       />
       <div className="flex gap-2">
-        <button
-          type="submit"
-          disabled={confirm.isPending}
-          className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
-        >
+        <Button type="submit" variant="primary" size="sm" loading={confirm.isPending}>
           {confirm.isPending ? 'Checking…' : 'Confirm'}
-        </button>
-        <button
-          type="button"
-          onClick={onCancel}
-          className="rounded-md px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-200"
-        >
+        </Button>
+        <Button size="sm" variant="ghost" onClick={onCancel}>
           Cancel
-        </button>
+        </Button>
       </div>
     </form>
   );

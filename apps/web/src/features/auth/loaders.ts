@@ -24,7 +24,7 @@ export function redirectIfSignedIn(queryClient: QueryClient) {
   return async ({ request }: LoaderFunctionArgs) => {
     const user = await queryClient.query(sessionQuery()).catch(() => null);
     if (user) {
-      return redirect(safeNextPath(new URL(request.url).searchParams.get('next'), '/account'));
+      return redirect(safeNextPath(new URL(request.url).searchParams.get('next'), '/dashboard'));
     }
     return null;
   };

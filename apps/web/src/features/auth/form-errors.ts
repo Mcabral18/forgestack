@@ -43,7 +43,7 @@ export function serverFieldErrors<TField extends string>(error: unknown): FieldE
 }
 
 /** Length in code points, as the API counts it (an emoji is one character). */
-function codePointLength(value: string): number {
+export function codePointLength(value: string): number {
   let length = 0;
   for (const _ of value) length += 1;
   return length;

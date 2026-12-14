@@ -49,7 +49,7 @@
       ]
     },
     {
-      "source": "/(verify-email|reset-password)",
+      "source": "/(verify-email|reset-password|confirm-email-change)",
       "headers": [
         {
           "key": "Referrer-Policy",

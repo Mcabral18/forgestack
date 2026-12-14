@@ -265,6 +265,17 @@ TOTP (RFC 6238) with secrets encrypted at rest (AES-256-GCM, key from secret man
 | Email links      | The token travels in the URL **fragment** (`/verify-email#token=…`). Browsers never send fragments to servers, so tokens stay out of access logs, proxies and `Referer` headers. The SPA reads the fragment and POSTs it.                                                      |
 | Never            | Session tokens in URLs, `localStorage`, `sessionStorage`, logs, or analytics                                                                                                                                                                                                   |
 
+### Frontend storage
+
+The SPA keeps **nothing secret** in web storage. Two UI preferences are stored in `localStorage`, only through `apps/web/src/lib/storage-pref.ts`, the one file the lint rule against web storage exempts:
+
+| Key          | Values                      | Why it is safe                                            |
+| ------------ | --------------------------- | --------------------------------------------------------- |
+| `fs-theme`   | `light` · `dark` · `system` | A display preference, also read by `public/theme-init.js` |
+| `fs-sidebar` | `expanded` · `collapsed`    | A layout preference                                       |
+
+Values read back are compared with those lists, so a tampered entry falls back to the default. The session, the CSRF token and user data stay in memory (TanStack Query cache).
+
 ---
 
 ## Rate limiting policy
@@ -323,7 +334,7 @@ Content-Security-Policy:
   form-action 'self';
   frame-ancestors 'none';
   upgrade-insecure-requests
-Referrer-Policy: strict-origin-when-cross-origin   (no-referrer on /verify-email and /reset-password)
+Referrer-Policy: strict-origin-when-cross-origin   (no-referrer on /verify-email, /reset-password and /confirm-email-change)
 Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
 X-Content-Type-Options: nosniff
 Cross-Origin-Opener-Policy: same-origin
@@ -332,7 +343,8 @@ Cross-Origin-Opener-Policy: same-origin
 Notes:
 
 - Vite **dev** mode injects inline styles and uses HMR websockets, so the dev CSP is relaxed. The strict CSP is validated against the **production build** (`vite preview`) in CI/E2E.
-- React sets `style` props through the CSSOM, which `style-src 'self'` does not block.
+- React sets `style` props through the CSSOM, which `style-src 'self'` does not block. The UI uses this only for computed sizes (the dashboard status bars).
+- The theme is applied before the first paint by `/theme-init.js`, an external file, so `script-src 'self'` needs no hash or nonce. Inter is bundled into `/assets`, so `font-src 'self'` holds.
 - Roll out with `Content-Security-Policy-Report-Only` first in a new environment.
 - Stretch goal: `require-trusted-types-for 'script'`.
 

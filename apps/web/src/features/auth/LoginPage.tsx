@@ -25,7 +25,7 @@ export function LoginPage() {
     mutationFn: (body: { email: string; password: string }) => login(queryClient, body),
     onSuccess: () => {
       // Only same-origin relative paths: no open redirect through ?next=.
-      void navigate(safeNextPath(searchParams.get('next'), '/account'), { replace: true });
+      void navigate(safeNextPath(searchParams.get('next'), '/dashboard'), { replace: true });
     },
     onError: () => {
       setPassword('');
@@ -45,28 +45,41 @@ export function LoginPage() {
     signIn.mutate(parsed.data);
   }
 
+  const expired = searchParams.get('expired') === '1';
   const notVerified =
     signIn.error instanceof ApiError && signIn.error.code === 'EMAIL_NOT_VERIFIED';
 
   return (
     <AuthCard
       title="Sign in"
+      description="Welcome back. Sign in to continue to ForgeStack."
       footer={
         <>
           <p>
-            <Link to="/forgot-password" className="font-medium underline">
+            <Link
+              to="/forgot-password"
+              className="font-medium text-accent-text underline-offset-4 hover:underline"
+            >
               Forgot your password?
             </Link>
           </p>
           <p>
             No account yet?{' '}
-            <Link to="/register" className="font-medium underline">
+            <Link
+              to="/register"
+              className="font-medium text-accent-text underline-offset-4 hover:underline"
+            >
               Create one
             </Link>
           </p>
         </>
       }
     >
+      {expired && !signIn.error ? (
+        <Alert tone="info">
+          <p>Your session has ended. Sign in again to continue.</p>
+        </Alert>
+      ) : null}
       {signIn.error && !notVerified ? <ErrorAlert error={signIn.error} /> : null}
       {notVerified ? (
         <Alert tone="info">
@@ -76,7 +89,7 @@ export function LoginPage() {
           ) : (
             <button
               type="button"
-              className="mt-2 font-medium underline"
+              className="mt-2 font-medium text-accent-text underline-offset-4 hover:underline"
               disabled={resend.isPending}
               onClick={() => {
                 resend.mutate(email.trim().toLowerCase());

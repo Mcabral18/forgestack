@@ -162,6 +162,75 @@ describe('Tasks on the project page', () => {
     expect(within(screen.getByRole('region', { name: 'To do' })).getByText('A')).toBeTruthy();
   });
 
+  function boardStub(onPatch: (body: unknown) => { status: number; body?: unknown }) {
+    const keys: string[] = [];
+    stubApi((key, init) => {
+      keys.push(key);
+      if (key === `GET /projects/${PROJECT_ID}`) return { status: 200, body: ok(project()) };
+      if (key.startsWith(`GET /projects/${PROJECT_ID}/members`)) {
+        return { status: 200, body: page([bruno]) };
+      }
+      if (isTaskList(key)) return { status: 200, body: page([summary({ version: 4 })]) };
+      if (key === `PATCH /tasks/${TASK_ID}`) return onPatch(bodyOf(init));
+      return { status: 200, body: sessionBody };
+    });
+    return keys;
+  }
+
+  it('moves a card to another column by drag and drop, with its version', async () => {
+    const patched: unknown[] = [];
+    const keys = boardStub((body) => {
+      patched.push(body);
+      return { status: 200, body: ok(task({ status: 'in_progress', version: 5 })) };
+    });
+    renderRoutes(routes, `/projects/${PROJECT_ID}?view=board`);
+    const todo = await screen.findByRole('region', { name: 'To do' });
+    const card = within(todo).getByRole('link', { name: 'Write tests' }).closest('li');
+    const target = screen.getByRole('region', { name: 'In progress' });
+    let dragged = '';
+    const dataTransfer = {
+      setData: (_type: string, value: string) => {
+        dragged = value;
+      },
+      getData: () => dragged,
+      effectAllowed: '',
+      dropEffect: '',
+    };
+
+    fireEvent.dragStart(card as HTMLElement, { dataTransfer });
+    fireEvent.dragOver(target, { dataTransfer });
+    fireEvent.drop(target, { dataTransfer });
+
+    expect(await screen.findByText('Moved to In progress.')).toBeTruthy();
+    expect(patched).toEqual([{ status: 'in_progress', version: 4 }]);
+    await waitFor(() => {
+      expect(keys.filter((k) => isTaskList(k)).length).toBeGreaterThan(1);
+    });
+  });
+
+  it('moves a card from the keyboard menu and reports a version conflict', async () => {
+    const patched: unknown[] = [];
+    boardStub((body) => {
+      patched.push(body);
+      return { status: 409, body: apiError('VERSION_CONFLICT', 'Conflict') };
+    });
+    renderRoutes(routes, `/projects/${PROJECT_ID}?view=board`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Move Write tests' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Move to Done' }));
+
+    expect(await screen.findByText(/Someone else changed this task/)).toBeTruthy();
+    expect(patched).toEqual([{ status: 'done', version: 4 }]);
+  });
+
+  it('offers no drag or move menu to a viewer', async () => {
+    stub(() => ({ status: 200, body: page([summary()]) }), 'viewer');
+    renderRoutes(routes, `/projects/${PROJECT_ID}?view=board`);
+    const todo = await screen.findByRole('region', { name: 'To do' });
+    const card = within(todo).getByRole('link', { name: 'Write tests' }).closest('li');
+    expect(card?.getAttribute('draggable')).toBe('false');
+    expect(screen.queryByRole('button', { name: 'Move Write tests' })).toBeNull();
+  });
+
   it('creates a task with the shared schema defaults', async () => {
     const posted: unknown[] = [];
     stubApi((key, init) => {
@@ -177,9 +246,12 @@ describe('Tasks on the project page', () => {
       return { status: 200, body: sessionBody };
     });
     renderRoutes(routes, `/projects/${PROJECT_ID}`);
+    await screen.findByText('No tasks yet.');
+    fireEvent.click(screen.getAllByRole('button', { name: 'New task' })[0] as HTMLElement);
     const form = await screen.findByRole('form', { name: 'New task' });
 
-    fireEvent.click(within(form).getByRole('button', { name: 'Create task' }));
+    const dialog = screen.getByRole('dialog', { name: 'New task' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Create task' }));
     expect(within(form).getByLabelText('Title').getAttribute('aria-invalid')).toBe('true');
     expect(posted).toHaveLength(0);
 
@@ -187,7 +259,7 @@ describe('Tasks on the project page', () => {
     await within(form).findByRole('option', { name: 'Bruno' });
     fireEvent.change(within(form).getByLabelText('Assignee'), { target: { value: OTHER_ID } });
     fireEvent.change(within(form).getByLabelText('Due date'), { target: { value: '2026-12-31' } });
-    fireEvent.click(within(form).getByRole('button', { name: 'Create task' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Create task' }));
 
     expect(await screen.findByText('Task created.')).toBeTruthy();
     expect(posted).toEqual([
@@ -207,6 +279,7 @@ describe('Tasks on the project page', () => {
     renderRoutes(routes, `/projects/${PROJECT_ID}`);
     await screen.findByText('No tasks yet.');
     expect(screen.queryByRole('form', { name: 'New task' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'New task' })).toBeNull();
   });
 });
 
@@ -237,7 +310,8 @@ describe('TaskPage', () => {
   }
 
   it('renders an XSS title and description as text', async () => {
-    stub(task({ title: XSS, description: XSS }), project());
+    // Read-only view: the description is shown as a paragraph.
+    stub(task({ title: XSS, description: XSS }), project({ role: 'viewer' }));
     const { container } = renderRoutes(routes, taskKey);
     expect(await screen.findByRole('heading', { name: XSS })).toBeTruthy();
     expect(screen.getByText(XSS, { selector: 'p' })).toBeTruthy();

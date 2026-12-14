@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
+import { Button } from './ui/Button';
 
+/** The form's main action: full width, disabled and busy while the request runs. */
 export function SubmitButton({
   pending,
   pendingLabel,
@@ -10,13 +12,8 @@ export function SubmitButton({
   children: ReactNode;
 }) {
   return (
-    <button
-      type="submit"
-      disabled={pending}
-      aria-busy={pending || undefined}
-      className="w-full rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50"
-    >
+    <Button type="submit" variant="primary" loading={pending} className="w-full">
       {pending ? pendingLabel : children}
-    </button>
+    </Button>
   );
 }

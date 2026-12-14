@@ -2,7 +2,10 @@ import type { Notification } from '@forgestack/shared';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Alert, ErrorAlert } from '../../components/Alert';
+import { Bell, BellOff, CheckCheck } from 'lucide-react';
+import { ErrorAlert } from '../../components/Alert';
+import { SkeletonRows } from '../../components/ui/Skeleton';
+import { cn } from '../../lib/cn';
 import { LoadMoreButton } from '../../components/LoadMoreButton';
 import { queryKeys } from '../../lib/query-keys';
 import { markAllRead, markRead, notificationsQuery, unreadCountQuery } from './api';
@@ -17,7 +20,7 @@ export function describeNotification(notification: Notification): string {
   return `${actorName} added you to ${projectName} as ${role}`;
 }
 
-function linkOf(notification: Notification): string {
+export function linkOf(notification: Notification): string {
   return notification.type === 'task.assigned'
     ? `/tasks/${notification.data.taskId}`
     : `/projects/${notification.data.projectId}`;
@@ -48,34 +51,42 @@ function NotificationsPanel({ id, onClose }: { id: string; onClose: () => void }
       id={id}
       role="region"
       aria-label="Notifications"
-      className="absolute right-0 z-10 mt-2 w-80 max-w-[90vw] space-y-2 rounded-lg border border-slate-200 bg-white p-3 shadow-lg"
+      className="absolute right-0 z-40 mt-2 w-[22rem] max-w-[calc(100vw-1.5rem)] origin-top-right animate-pop-in overflow-hidden rounded-xl border border-line bg-surface shadow-lg"
     >
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold">Notifications</h2>
+      <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
+        <h2 className="text-sm font-semibold text-fg">Notifications</h2>
         <button
           type="button"
           disabled={readAll.isPending || !items.some((n) => n.readAt === null)}
           onClick={() => {
             readAll.mutate();
           }}
-          className="text-xs font-medium underline disabled:opacity-50 disabled:no-underline"
+          className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs font-medium text-accent-text hover:bg-accent-soft disabled:pointer-events-none disabled:text-fg-subtle"
         >
+          <CheckCheck aria-hidden="true" className="size-3.5" />
           Mark all as read
         </button>
       </div>
       {(readAll.error ?? readOne.error) ? (
-        <ErrorAlert error={readAll.error ?? readOne.error} />
+        <div className="px-3 pt-3">
+          <ErrorAlert error={readAll.error ?? readOne.error} />
+        </div>
       ) : null}
       {list.isPending ? (
-        <div aria-busy="true" className="h-16 animate-pulse rounded bg-slate-200" />
+        <div className="p-3">
+          <SkeletonRows rows={3} label="Loading notifications" />
+        </div>
       ) : list.isError ? (
-        <ErrorAlert error={list.error} />
+        <div className="p-3">
+          <ErrorAlert error={list.error} />
+        </div>
       ) : items.length === 0 ? (
-        <Alert tone="info">
-          <p>No notifications yet.</p>
-        </Alert>
+        <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
+          <BellOff aria-hidden="true" className="size-5 text-fg-subtle" />
+          <p className="text-[13px] text-fg-muted">No notifications yet.</p>
+        </div>
       ) : (
-        <ul className="max-h-96 space-y-1 overflow-y-auto">
+        <ul className="max-h-96 divide-y divide-line overflow-y-auto">
           {items.map((notification) => {
             const unread = notification.readAt === null;
             return (
@@ -85,14 +96,24 @@ function NotificationsPanel({ id, onClose }: { id: string; onClose: () => void }
                   onClick={() => {
                     open(notification);
                   }}
-                  className={`w-full rounded-md p-2 text-left text-sm hover:bg-slate-100 ${
-                    unread ? 'bg-sky-50 font-medium' : 'text-slate-600'
-                  }`}
+                  className={cn(
+                    'relative flex w-full gap-3 px-4 py-3 text-left text-[13px] transition-colors hover:bg-surface-hover focus-visible:bg-surface-hover',
+                    unread ? 'font-medium text-fg' : 'text-fg-muted',
+                  )}
                 >
-                  {unread ? <span className="sr-only">Unread: </span> : null}
-                  <span className="break-words">{describeNotification(notification)}</span>
-                  <span className="block text-xs font-normal text-slate-500">
-                    {new Date(notification.createdAt).toLocaleString()}
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'mt-1.5 size-2 shrink-0 rounded-full',
+                      unread ? 'bg-accent' : 'bg-transparent',
+                    )}
+                  />
+                  <span className="min-w-0">
+                    {unread ? <span className="sr-only">Unread: </span> : null}
+                    <span className="break-words">{describeNotification(notification)}</span>
+                    <span className="mt-0.5 block text-xs font-normal text-fg-subtle">
+                      {new Date(notification.createdAt).toLocaleString()}
+                    </span>
                   </span>
                 </button>
               </li>
@@ -100,13 +121,17 @@ function NotificationsPanel({ id, onClose }: { id: string; onClose: () => void }
           })}
         </ul>
       )}
-      <LoadMoreButton
-        hasNextPage={list.hasNextPage}
-        isFetchingNextPage={list.isFetchingNextPage}
-        onClick={() => {
-          void list.fetchNextPage();
-        }}
-      />
+      {list.hasNextPage ? (
+        <div className="border-t border-line py-2">
+          <LoadMoreButton
+            hasNextPage={list.hasNextPage}
+            isFetchingNextPage={list.isFetchingNextPage}
+            onClick={() => {
+              void list.fetchNextPage();
+            }}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -150,13 +175,14 @@ export function NotificationsMenu() {
         onClick={() => {
           setOpen((value) => !value);
         }}
-        className="relative rounded-md px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-200"
+        title="Notifications"
+        className="relative inline-flex size-9 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg aria-expanded:bg-surface-hover aria-expanded:text-fg"
       >
-        <span aria-hidden="true">🔔</span>
+        <Bell aria-hidden="true" className="size-[18px]" />
         {count > 0 ? (
           <span
             aria-hidden="true"
-            className="absolute -top-1 -right-1 rounded-full bg-red-600 px-1.5 text-xs text-white"
+            className="absolute top-1 right-0.5 min-w-4 rounded-full bg-accent px-1 text-center text-[10px] leading-4 font-semibold text-accent-fg ring-2 ring-surface tabular-nums"
           >
             {badgeText(count, unread.data?.capped ?? false)}
           </span>

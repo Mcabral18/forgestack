@@ -2,9 +2,10 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
 import { Alert, ErrorAlert } from '../../components/Alert';
 import { FormField } from '../../components/FormField';
-import { SubmitButton } from '../../components/SubmitButton';
+import { Button } from '../../components/ui/Button';
 import { ApiError } from '../../lib/api-client';
 import { changePassword } from './api';
+import { PasswordChecklist } from './PasswordChecklist';
 import { newPasswordErrors, serverFieldErrors, type FieldErrors } from './form-errors';
 
 type Field = 'currentPassword' | 'password' | 'confirmation';
@@ -44,10 +45,7 @@ export function ChangePasswordForm() {
   }
 
   return (
-    <section aria-labelledby="change-password" className="space-y-4">
-      <h2 id="change-password" className="text-lg font-semibold">
-        Change password
-      </h2>
+    <div className="space-y-4">
       {change.isSuccess ? (
         <Alert tone="success">
           <p>Your password was changed. Your other devices were signed out.</p>
@@ -56,7 +54,7 @@ export function ChangePasswordForm() {
       {change.error && Object.keys(fieldErrors).length === 0 ? (
         <ErrorAlert error={change.error} />
       ) : null}
-      <form noValidate onSubmit={onSubmit} className="max-w-sm space-y-4">
+      <form noValidate onSubmit={onSubmit} className="space-y-4">
         <FormField
           label="Current password"
           type="password"
@@ -71,7 +69,6 @@ export function ChangePasswordForm() {
           type="password"
           autoComplete="new-password"
           required
-          hint="At least 12 characters."
           value={password}
           onChange={setPassword}
           error={fieldErrors.password}
@@ -85,10 +82,13 @@ export function ChangePasswordForm() {
           onChange={setConfirmation}
           error={fieldErrors.confirmation}
         />
-        <SubmitButton pending={change.isPending} pendingLabel="Saving…">
-          Change password
-        </SubmitButton>
+        <PasswordChecklist password={password} confirmation={confirmation} />
+        <div className="flex justify-end">
+          <Button type="submit" variant="primary" size="sm" loading={change.isPending}>
+            Change password
+          </Button>
+        </div>
       </form>
-    </section>
+    </div>
   );
 }

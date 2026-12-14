@@ -1,19 +1,29 @@
+import { CircleAlert, CircleCheck, Info } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { ApiError } from '../lib/api-client';
 
 const tones = {
-  error: 'border-red-200 bg-red-50 text-red-900',
-  success: 'border-emerald-200 bg-emerald-50 text-emerald-900',
-  info: 'border-slate-200 bg-slate-50 text-slate-800',
+  error: {
+    box: 'border-danger/25 bg-danger-soft',
+    icon: <CircleAlert className="size-4 text-danger" />,
+  },
+  success: {
+    box: 'border-success/25 bg-success-soft',
+    icon: <CircleCheck className="size-4 text-success" />,
+  },
+  info: { box: 'border-line bg-surface-2', icon: <Info className="size-4 text-fg-muted" /> },
 } as const;
 
 export function Alert({ tone, children }: { tone: keyof typeof tones; children: ReactNode }) {
   return (
     <div
       role={tone === 'error' ? 'alert' : 'status'}
-      className={`rounded-lg border p-3 text-sm ${tones[tone]}`}
+      className={`flex gap-2.5 rounded-lg border p-3 text-[13px] text-fg ${tones[tone].box}`}
     >
-      {children}
+      <span aria-hidden="true" className="mt-px shrink-0">
+        {tones[tone].icon}
+      </span>
+      <div className="min-w-0 flex-1 break-words">{children}</div>
     </div>
   );
 }
@@ -24,7 +34,7 @@ export function ErrorAlert({ error, message }: { error: unknown; message?: strin
     <Alert tone="error">
       <p>{message ?? errorMessage(error)}</p>
       {error instanceof ApiError && error.requestId ? (
-        <p className="mt-1 font-mono text-xs">Request ID: {error.requestId}</p>
+        <p className="mt-1 font-mono text-[11px] text-fg-muted">Request ID: {error.requestId}</p>
       ) : null}
     </Alert>
   );

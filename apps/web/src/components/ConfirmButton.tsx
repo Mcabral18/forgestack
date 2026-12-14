@@ -1,70 +1,82 @@
 import { useState, type ReactNode } from 'react';
-
-const buttonClass =
-  'rounded-md px-3 py-1.5 text-sm font-medium disabled:opacity-50 border border-slate-300 hover:bg-slate-100';
-const dangerClass =
-  'rounded-md px-3 py-1.5 text-sm font-medium disabled:opacity-50 bg-red-700 text-white hover:bg-red-800';
+import { Button } from './ui/Button';
+import { Dialog } from './ui/Dialog';
+import type { ButtonSize, ButtonVariant } from './ui/styles';
 
 /**
- * A destructive action that asks once more inline (no `window.confirm`): the first click shows
- * the question with "Confirm" and "Cancel".
+ * A destructive action that asks first, in an alert dialog (never `window.confirm`). Focus
+ * starts on "Cancel", so Enter never confirms by accident.
  */
 export function ConfirmButton({
   label,
   question,
+  description,
   confirmLabel = 'Confirm',
   disabled = false,
   onConfirm,
   children,
+  variant = 'secondary',
+  size = 'sm',
+  icon,
+  className,
 }: {
   label: string;
   question: string;
+  description?: ReactNode;
   confirmLabel?: string;
   disabled?: boolean;
   onConfirm: () => void;
   children?: ReactNode;
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  icon?: ReactNode;
+  className?: string;
 }) {
   const [asking, setAsking] = useState(false);
+  const close = () => {
+    setAsking(false);
+  };
 
-  if (!asking) {
-    return (
-      <button
-        type="button"
+  return (
+    <>
+      <Button
+        variant={variant}
+        size={size}
+        icon={icon}
         disabled={disabled}
+        className={className}
         onClick={() => {
           setAsking(true);
         }}
-        className={buttonClass}
       >
         {label}
         {children}
-      </button>
-    );
-  }
-
-  return (
-    <span role="group" aria-label={question} className="inline-flex flex-wrap items-center gap-2">
-      <span className="text-sm text-slate-700">{question}</span>
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={() => {
-          setAsking(false);
-          onConfirm();
-        }}
-        className={dangerClass}
-      >
-        {confirmLabel}
-      </button>
-      <button
-        type="button"
-        onClick={() => {
-          setAsking(false);
-        }}
-        className={buttonClass}
-      >
-        Cancel
-      </button>
-    </span>
+      </Button>
+      <Dialog
+        open={asking}
+        onClose={close}
+        role="alertdialog"
+        size="sm"
+        title={question}
+        description={description}
+        footer={
+          <>
+            <Button data-autofocus onClick={close}>
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              disabled={disabled}
+              onClick={() => {
+                close();
+                onConfirm();
+              }}
+            >
+              {confirmLabel}
+            </Button>
+          </>
+        }
+      />
+    </>
   );
 }

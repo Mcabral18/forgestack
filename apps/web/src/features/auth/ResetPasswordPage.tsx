@@ -7,6 +7,7 @@ import { SubmitButton } from '../../components/SubmitButton';
 import { ApiError } from '../../lib/api-client';
 import { confirmPasswordReset } from './api';
 import { AuthCard } from './AuthCard';
+import { PasswordChecklist } from './PasswordChecklist';
 import { newPasswordErrors, serverFieldErrors, type FieldErrors } from './form-errors';
 import { NoReferrer, useFragmentToken } from './fragment-token';
 
@@ -38,7 +39,10 @@ export function ResetPasswordPage() {
   const invalidLink = reset.error instanceof ApiError && reset.error.code === 'INVALID_TOKEN';
 
   return (
-    <AuthCard title="Choose a new password">
+    <AuthCard
+      title="Choose a new password"
+      description="Pick something you have not used here before."
+    >
       <NoReferrer />
       {!token || invalidLink ? (
         <>
@@ -48,7 +52,10 @@ export function ResetPasswordPage() {
               newest one is valid.
             </p>
           </Alert>
-          <Link to="/forgot-password" className="text-sm font-medium underline">
+          <Link
+            to="/forgot-password"
+            className="text-[13px] font-medium text-accent-text underline-offset-4 hover:underline"
+          >
             Request a new link
           </Link>
         </>
@@ -56,7 +63,10 @@ export function ResetPasswordPage() {
         <Alert tone="success">
           <p>{reset.data}</p>
           <p className="mt-1">For your safety, every device was signed out.</p>
-          <Link to="/login" className="mt-2 inline-block font-medium underline">
+          <Link
+            to="/login"
+            className="mt-2 inline-block font-medium text-accent-text underline-offset-4 hover:underline"
+          >
             Sign in
           </Link>
         </Alert>
@@ -71,7 +81,6 @@ export function ResetPasswordPage() {
               type="password"
               autoComplete="new-password"
               required
-              hint="At least 12 characters."
               value={password}
               onChange={setPassword}
               error={fieldErrors.password}
@@ -85,6 +94,7 @@ export function ResetPasswordPage() {
               onChange={setConfirmation}
               error={fieldErrors.confirmation}
             />
+            <PasswordChecklist password={password} confirmation={confirmation} />
             <SubmitButton pending={reset.isPending} pendingLabel="Saving…">
               Set new password
             </SubmitButton>
