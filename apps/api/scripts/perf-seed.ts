@@ -72,26 +72,61 @@ if (!LOOPBACK.has(new URL(url).hostname)) {
 
 const sha256 = (value: string) => createHash('sha256').update(value, 'utf8').digest();
 
-/** SQL helpers, created in pg_temp so they vanish with the connection. */
-const HELPERS = `
-CREATE FUNCTION pg_temp.perf_uuid(kind text, i bigint) RETURNS uuid
-LANGUAGE sql IMMUTABLE AS $$
-  SELECT (substr(h, 1, 12) || '4' || substr(h, 14, 3) || '8' || substr(h, 18, 15))::uuid
-  FROM (SELECT md5(kind || ':' || i) AS h) s
-$$;
-CREATE FUNCTION pg_temp.perf_rand(kind text, i bigint) RETURNS double precision
-LANGUAGE sql IMMUTABLE AS $$
-  SELECT ('x' || lpad(substr(md5(kind || ':' || i), 1, 8), 16, '0'))::bit(64)::bigint / 4294967296.0
-$$;
-CREATE FUNCTION pg_temp.perf_word(kind text, i bigint) RETURNS text
-LANGUAGE sql IMMUTABLE AS $$
-  SELECT (ARRAY['api','billing','search','login','export','report','invoice','mobile','cache',
-    'deploy','backup','onboarding','pricing','email','queue','dashboard','webhook','audit',
-    'payment','profile','upload','import','sync','alert','metrics','migration','refactor',
-    'design','docs','release','security','tests','pipeline','storage','network','latency',
-    'checkout','catalog','inventory','shipping'])[1 + floor(pg_temp.perf_rand(kind, i) * 40)::int]
-$$;
-`;
+/*
+ * Deterministic SQL building blocks, inlined into each statement (the migrator role may not
+ * create temporary functions). `kind` is a fixed label, `expr` a SQL expression of the row number.
+ */
+const md5Of = (kind: string, expr: string) => `md5('${kind}:' || (${expr}))`;
+/** A valid version-4 UUID derived from md5(kind:i). */
+const uuid = (kind: string, expr: string) =>
+  `overlay(overlay(${md5Of(kind, expr)} placing '4' from 13) placing '8' from 17)::uuid`;
+/** A number in [0, 1) derived from md5(kind:i). */
+const rand = (kind: string, expr: string) =>
+  `(('x' || lpad(substr(${md5Of(kind, expr)}, 1, 8), 16, '0'))::bit(64)::bigint / 4294967296.0)`;
+const WORDS = [
+  'api',
+  'billing',
+  'search',
+  'login',
+  'export',
+  'report',
+  'invoice',
+  'mobile',
+  'cache',
+  'deploy',
+  'backup',
+  'onboarding',
+  'pricing',
+  'email',
+  'queue',
+  'dashboard',
+  'webhook',
+  'audit',
+  'payment',
+  'profile',
+  'upload',
+  'import',
+  'sync',
+  'alert',
+  'metrics',
+  'migration',
+  'refactor',
+  'design',
+  'docs',
+  'release',
+  'security',
+  'tests',
+  'pipeline',
+  'storage',
+  'network',
+  'latency',
+  'checkout',
+  'catalog',
+  'inventory',
+  'shipping',
+];
+const word = (kind: string, expr: string) =>
+  `(ARRAY[${WORDS.map((w) => `'${w}'`).join(',')}])[1 + floor(${rand(kind, expr)} * ${String(WORDS.length)})::int]`;
 
 function step(label: string) {
   const started = performance.now();
@@ -123,7 +158,6 @@ try {
   }
   done();
 
-  await client.query(HELPERS);
   // Nobody can sign in as a seeded user: the password is random and discarded.
   const passwordHash = await hash(randomBytes(24).toString('base64url'));
   const { users: U, projects: P, membersPerProject: M, tasks: T } = scale;
@@ -133,7 +167,7 @@ try {
   await client.query(
     `INSERT INTO app.users (id, email, password_hash, display_name, role, status,
        email_verified_at, created_at, updated_at)
-     SELECT pg_temp.perf_uuid('user', i), 'user' || i || '@perf.forgestack.test', $2,
+     SELECT ${uuid('user', `i`)}, 'user' || i || '@perf.forgestack.test', $2,
        'Perf User ' || i, 'user', 'active', $3::timestamptz,
        $3::timestamptz + i * interval '1 second', $3::timestamptz + i * interval '1 second'
      FROM generate_series(0, $1::int - 1) i`,
@@ -144,10 +178,10 @@ try {
   done = step(`Projects (${String(P)})`);
   await client.query(
     `INSERT INTO app.projects (id, name, description, status, version, created_at, updated_at)
-     SELECT pg_temp.perf_uuid('project', p),
-       'Project ' || p || ' ' || pg_temp.perf_word('pn', p),
-       'Work on ' || pg_temp.perf_word('pd', p) || ' and ' || pg_temp.perf_word('pd2', p),
-       CASE WHEN pg_temp.perf_rand('ps', p) < 0.05 THEN 'archived' ELSE 'active' END,
+     SELECT ${uuid('project', `p`)},
+       'Project ' || p || ' ' || ${word('pn', `p`)},
+       'Work on ' || ${word('pd', `p`)} || ' and ' || ${word('pd2', `p`)},
+       CASE WHEN ${rand('ps', `p`)} < 0.05 THEN 'archived' ELSE 'active' END,
        1, $2::timestamptz + p * interval '1 minute', $2::timestamptz + p * interval '1 minute'
      FROM generate_series(0, $1::int - 1) p`,
     [P, base],
@@ -157,7 +191,7 @@ try {
   done = step(`Members (${String(P * M)})`);
   await client.query(
     `INSERT INTO app.project_members (project_id, user_id, role, created_at)
-     SELECT pg_temp.perf_uuid('project', p), pg_temp.perf_uuid('user', (p % $2 + k * $4) % $2),
+     SELECT ${uuid('project', `p`)}, ${uuid('user', `(p % $2 + k * $4) % $2`)},
        CASE WHEN k = 0 THEN 'owner' WHEN k = 1 THEN 'admin'
             WHEN k = $3 - 1 THEN 'viewer' ELSE 'member' END,
        $5::timestamptz + p * interval '1 minute'
@@ -170,23 +204,22 @@ try {
   await client.query(
     `INSERT INTO app.tasks (id, project_id, title, description, status, priority, assignee_id,
        created_by, due_date, version, created_at, updated_at)
-     SELECT pg_temp.perf_uuid('task', t), pg_temp.perf_uuid('project', p),
-       'Task ' || t || ' ' || pg_temp.perf_word('tw1', t) || ' ' || pg_temp.perf_word('tw2', t),
-       CASE WHEN pg_temp.perf_rand('tdesc', t) < 0.5 THEN ''
-            ELSE 'Details about ' || pg_temp.perf_word('tw3', t) || ' and '
-                 || pg_temp.perf_word('tw4', t) END,
+     SELECT ${uuid('task', `t`)}, ${uuid('project', `p`)},
+       'Task ' || t || ' ' || ${word('tw1', `t`)} || ' ' || ${word('tw2', `t`)},
+       CASE WHEN ${rand('tdesc', `t`)} < 0.5 THEN ''
+            ELSE 'Details about ' || ${word('tw3', `t`)} || ' and '
+                 || ${word('tw4', `t`)} END,
        CASE WHEN rs < 0.40 THEN 'todo' WHEN rs < 0.60 THEN 'in_progress'
             WHEN rs < 0.95 THEN 'done' ELSE 'cancelled' END,
-       floor(pg_temp.perf_rand('tpr', t) * 4)::smallint,
-       CASE WHEN pg_temp.perf_rand('ta', t) < 0.7 THEN pg_temp.perf_uuid('user',
-         (p % $3 + floor(pg_temp.perf_rand('tk', t) * $4)::int * $5) % $3) END,
-       pg_temp.perf_uuid('user', p % $3),
-       CASE WHEN pg_temp.perf_rand('td', t) < 0.6
-            THEN current_date + (floor(pg_temp.perf_rand('tdd', t) * 120)::int - 60) END,
+       floor(${rand('tpr', `t`)} * 4)::smallint,
+       CASE WHEN ${rand('ta', `t`)} < 0.7 THEN ${uuid('user', `(p % $3 + floor(${rand('tk', `t`)} * $4)::int * $5) % $3`)} END,
+       ${uuid('user', `p % $3`)},
+       CASE WHEN ${rand('td', `t`)} < 0.6
+            THEN current_date + (floor(${rand('tdd', `t`)} * 120)::int - 60) END,
        1, $6::timestamptz + t * interval '1 second', $6::timestamptz + t * interval '1 second'
      FROM (
-       SELECT t, floor($2 * power(pg_temp.perf_rand('tp', t), 3))::int AS p,
-         pg_temp.perf_rand('ts', t) AS rs
+       SELECT t, floor($2 * power(${rand('tp', `t`)}, 3))::int AS p,
+         ${rand('ts', `t`)} AS rs
        FROM generate_series(0, $1::int - 1) t
      ) x`,
     [T, P, U, M, MEMBER_STRIDE, base],
@@ -196,14 +229,14 @@ try {
   done = step('Notifications (one per non-owner membership)');
   await client.query(
     `INSERT INTO app.notifications (id, user_id, type, payload, event_id, read_at, created_at)
-     SELECT pg_temp.perf_uuid('notification', p * $3 + k),
-       pg_temp.perf_uuid('user', (p % $2 + k * $4) % $2), 'project.member_added',
-       jsonb_build_object('projectId', pg_temp.perf_uuid('project', p),
-         'projectName', 'Project ' || p || ' ' || pg_temp.perf_word('pn', p),
+     SELECT ${uuid('notification', `p * $3 + k`)},
+       ${uuid('user', `(p % $2 + k * $4) % $2`)}, 'project.member_added',
+       jsonb_build_object('projectId', ${uuid('project', `p`)},
+         'projectName', 'Project ' || p || ' ' || ${word('pn', `p`)},
          'role', CASE WHEN k = 1 THEN 'admin' WHEN k = $3 - 1 THEN 'viewer' ELSE 'member' END,
          'actorName', 'Perf User ' || (p % $2)),
-       pg_temp.perf_uuid('event', p * $3 + k),
-       CASE WHEN pg_temp.perf_rand('nr', p * $3 + k) < 0.5
+       ${uuid('event', `p * $3 + k`)},
+       CASE WHEN ${rand('nr', `p * $3 + k`)} < 0.5
             THEN $5::timestamptz + p * interval '1 minute' END,
        $5::timestamptz + p * interval '1 minute'
      FROM generate_series(0, $1::int - 1) p, generate_series(1, $3::int - 1) k`,
@@ -228,7 +261,7 @@ try {
   const step_ = Math.max(1, Math.floor(U / sessionCount));
   const spread = Array.from({ length: sessionCount }, (_, i) => (i * step_) % U);
   const { rows: spreadIds } = await client.query<{ id: string }>(
-    `SELECT pg_temp.perf_uuid('user', i)::text AS id FROM unnest($1::int[]) i`,
+    `SELECT ${uuid('user', `i`)}::text AS id FROM unnest($1::int[]) i`,
     [spread],
   );
   const userIds = [...new Set([...hot.map((h) => h.owner_id), ...spreadIds.map((r) => r.id)])];
