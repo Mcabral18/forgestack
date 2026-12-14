@@ -12,6 +12,7 @@ import { queryKeys } from '../../lib/query-keys';
 import { serverFieldErrors, zodFieldErrors, type FieldErrors } from '../auth/form-errors';
 import { StepUpForm } from '../auth/StepUpForm';
 import { deleteProject, projectQuery, setProjectStatus, updateProject } from './api';
+import { TasksSection } from '../tasks/TasksSection';
 import { MembersSection } from './MembersSection';
 import { canEditProject, isOwner } from './permissions';
 import { RoleBadge } from './RoleBadge';
@@ -245,6 +246,7 @@ export function ProjectDetailPage() {
         )}
       </header>
 
+      <TasksSection project={data} />
       {active && canEditProject(data.role) ? (
         // Not keyed by version: after a conflict the form keeps the user's unsaved edits.
         <EditProjectForm project={data} />

@@ -16,4 +16,21 @@ export const queryKeys = {
     detail: (projectId: string) => ['projects', 'detail', projectId] as const,
     members: (projectId: string) => ['projects', 'members', projectId] as const,
   },
+  tasks: {
+    /** Every task query: invalidated after any task change. */
+    all: () => ['tasks'] as const,
+    list: (projectId: string, filters: Record<string, string>) =>
+      ['tasks', 'list', projectId, filters] as const,
+    detail: (taskId: string) => ['tasks', 'detail', taskId] as const,
+  },
+  notifications: {
+    all: () => ['notifications'] as const,
+    list: () => ['notifications', 'list'] as const,
+    unreadCount: () => ['notifications', 'unread-count'] as const,
+  },
+  dashboard: () => ['dashboard'] as const,
+  admin: {
+    users: (filters: Record<string, string>) => ['admin', 'users', filters] as const,
+    auditLogs: (filters: Record<string, string>) => ['admin', 'audit-logs', filters] as const,
+  },
 } as const;

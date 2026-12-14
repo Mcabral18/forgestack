@@ -1,3 +1,4 @@
+import { hasAdminAccess } from '@forgestack/shared';
 import type { QueryClient } from '@tanstack/react-query';
 import { redirect, type LoaderFunctionArgs } from 'react-router';
 import { safeNextPath } from '../../lib/safe-next';
@@ -26,5 +27,18 @@ export function redirectIfSignedIn(queryClient: QueryClient) {
       return redirect(safeNextPath(new URL(request.url).searchParams.get('next'), '/account'));
     }
     return null;
+  };
+}
+
+/**
+ * Admin pages: signed-out visitors go to login; signed-in users without an admin role go to
+ * the dashboard. UX only: every admin endpoint checks the role itself (403).
+ */
+export function requireAdmin(queryClient: QueryClient) {
+  return async (args: LoaderFunctionArgs) => {
+    const signedOut = await requireSession(queryClient)(args);
+    if (signedOut) return signedOut;
+    const user = await queryClient.query(sessionQuery());
+    return user && hasAdminAccess(user.role) ? null : redirect('/dashboard');
   };
 }

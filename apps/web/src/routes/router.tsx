@@ -4,7 +4,10 @@ import { RootLayout } from '../app/RootLayout';
 import { RouteError } from '../app/RouteError';
 import { sessionQuery } from '../features/auth/api';
 import { authRoutes } from '../features/auth/routes';
+import { adminRoutes } from '../features/admin/routes';
+import { dashboardRoutes } from '../features/dashboard/routes';
 import { projectRoutes } from '../features/projects/routes';
+import { taskRoutes } from '../features/tasks/routes';
 import { systemRoutes } from '../features/system/routes';
 import { HomePage } from './HomePage';
 
@@ -24,6 +27,9 @@ export function createRouter(queryClient: QueryClient) {
         ...systemRoutes(queryClient),
         ...authRoutes(queryClient),
         ...projectRoutes(queryClient),
+        ...taskRoutes(queryClient),
+        ...dashboardRoutes(queryClient),
+        ...adminRoutes(queryClient),
       ],
     },
   ]);
