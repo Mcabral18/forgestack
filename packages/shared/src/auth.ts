@@ -22,23 +22,24 @@ export const passwordInputSchema = z
 /** 32 random bytes, base64url: always 43 characters. */
 export const emailTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 
-export const registerBodySchema = z.object({
-  email: emailSchema,
-  password: passwordInputSchema,
-  displayName: z.string().trim().min(1).max(DISPLAY_NAME_MAX_LENGTH),
-});
+export const registerBodySchema = z
+  .object({
+    email: emailSchema,
+    password: passwordInputSchema,
+    displayName: z.string().trim().min(1).max(DISPLAY_NAME_MAX_LENGTH),
+  })
+  .strict();
 export type RegisterBody = z.infer<typeof registerBodySchema>;
 
-export const loginBodySchema = z.object({
-  email: emailSchema,
-  password: passwordInputSchema,
-});
+export const loginBodySchema = z
+  .object({ email: emailSchema, password: passwordInputSchema })
+  .strict();
 export type LoginBody = z.infer<typeof loginBodySchema>;
 
-export const verifyEmailBodySchema = z.object({ token: emailTokenSchema });
+export const verifyEmailBodySchema = z.object({ token: emailTokenSchema }).strict();
 export type VerifyEmailBody = z.infer<typeof verifyEmailBodySchema>;
 
-export const resendVerificationBodySchema = z.object({ email: emailSchema });
+export const resendVerificationBodySchema = z.object({ email: emailSchema }).strict();
 export type ResendVerificationBody = z.infer<typeof resendVerificationBodySchema>;
 
 /** Global roles. `super_admin` has every `admin` permission (more may come later). */
@@ -73,23 +74,21 @@ export type AcceptedResponse = z.infer<typeof acceptedResponseSchema>;
 
 // --- Password reset, password change, step-up, sessions (Phase 2c) ---------------------------
 
-export const passwordResetRequestBodySchema = z.object({ email: emailSchema });
+export const passwordResetRequestBodySchema = z.object({ email: emailSchema }).strict();
 export type PasswordResetRequestBody = z.infer<typeof passwordResetRequestBodySchema>;
 
-export const passwordResetConfirmBodySchema = z.object({
-  token: emailTokenSchema,
-  password: passwordInputSchema,
-});
+export const passwordResetConfirmBodySchema = z
+  .object({ token: emailTokenSchema, password: passwordInputSchema })
+  .strict();
 export type PasswordResetConfirmBody = z.infer<typeof passwordResetConfirmBodySchema>;
 
-export const changePasswordBodySchema = z.object({
-  currentPassword: passwordInputSchema,
-  newPassword: passwordInputSchema,
-});
+export const changePasswordBodySchema = z
+  .object({ currentPassword: passwordInputSchema, newPassword: passwordInputSchema })
+  .strict();
 export type ChangePasswordBody = z.infer<typeof changePasswordBodySchema>;
 
 /** Step-up: re-enter the password before a sensitive action (STACK.md §11.2). */
-export const reauthenticateBodySchema = z.object({ password: passwordInputSchema });
+export const reauthenticateBodySchema = z.object({ password: passwordInputSchema }).strict();
 export type ReauthenticateBody = z.infer<typeof reauthenticateBodySchema>;
 
 /** One of the caller's own sessions. Never includes the token or its hash. */
@@ -108,7 +107,7 @@ export const sessionListResponseSchema = successResponseSchema(
 );
 export type SessionListResponse = z.infer<typeof sessionListResponseSchema>;
 
-export const sessionIdParamsSchema = z.object({ id: z.uuid() });
+export const sessionIdParamsSchema = z.object({ id: z.uuid() }).strict();
 
 export const revokedSessionsResponseSchema = successResponseSchema(
   z.object({ revoked: z.number().int().nonnegative() }),
