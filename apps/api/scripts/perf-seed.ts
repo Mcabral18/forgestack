@@ -257,13 +257,17 @@ try {
      GROUP BY t.project_id, m.user_id ORDER BY count(*) DESC LIMIT $1`,
     [HOT_PROJECTS],
   );
-  // Evenly spread users, plus the owners of the hot projects.
-  const step_ = Math.max(1, Math.floor(U / sessionCount));
-  const spread = Array.from({ length: sessionCount }, (_, i) => (i * step_) % U);
-  const { rows: spreadIds } = await client.query<{ id: string }>(
-    `SELECT ${uuid('user', `i`)}::text AS id FROM unnest($1::int[]) i`,
-    [spread],
+  // Users with at least one active project and a task they can edit, evenly spread
+  // (ordered by seed index), plus the owners of the hot projects.
+  const { rows: candidates } = await client.query<{ id: string }>(
+    `SELECT m.user_id::text AS id FROM app.project_members m
+     JOIN app.projects p ON p.id = m.project_id AND p.status = 'active'
+     WHERE m.role <> 'viewer'
+       AND EXISTS (SELECT 1 FROM app.tasks t WHERE t.project_id = m.project_id)
+     GROUP BY m.user_id ORDER BY min(m.created_at), m.user_id`,
   );
+  const every = Math.max(1, Math.floor(candidates.length / sessionCount));
+  const spreadIds = candidates.filter((_, i) => i % every === 0).slice(0, sessionCount);
   const userIds = [...new Set([...hot.map((h) => h.owner_id), ...spreadIds.map((r) => r.id)])];
 
   const sessions = [];
