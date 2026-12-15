@@ -738,8 +738,8 @@ All developers and AI agents **must**:
 | Authentication (Phase 2)                               | ✅ Implemented (2026-12-10)                                                                                                                       |
 | Security hardening (Phase 3)                           | ✅ Closed by the owner (2026-12-14): CSRF and rate limiting implemented; helmet/CSP and the security suite skipped; deny-by-default shipped in 4a |
 | Projects, tasks, RBAC (Phase 4)                        | ✅ Implemented (2026-12-14): 4a–4g merged (PRs #15–#21), every acceptance criterion met                                                           |
-| UI redesign (between Phases 4 and 5)                   | 🟡 In review: design tokens, light/dark themes, app shell, command menu, kanban drag and drop, settings; no API changes                           |
-| Caching and query optimization (Phase 5)               | 📋 Proposed                                                                                                                                       |
+| UI redesign (between Phases 4 and 5)                   | ✅ Implemented (2026-12-14, PR #22): design tokens, light/dark themes, app shell, command menu, kanban drag and drop, settings; no API changes    |
+| Caching and query optimization (Phase 5)               | 🟡 In progress: 5a (seed, k6, load-test workflow, uncached baseline) in review                                                                    |
 | Quality: tests, load tests, observability (Phase 6)    | 📋 Proposed                                                                                                                                       |
 | Production readiness (Phase 7)                         | 📋 Proposed                                                                                                                                       |
 | MFA (Phase 8, optional)                                | 📋 Proposed                                                                                                                                       |

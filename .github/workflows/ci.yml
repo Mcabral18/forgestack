@@ -83,6 +83,7 @@ jobs:
         run: |
           docker run -d --name api --network host \
             -e APP_ORIGIN -e DATABASE_URL -e REDIS_URL -e PORT=3001 \
+            -e TRUST_PROXY=127.0.0.1 \
             forgestack-api:ci
           for i in $(seq 1 30); do
             curl -fsS http://127.0.0.1:3001/health/ready > /dev/null && break
@@ -98,6 +99,15 @@ jobs:
             echo "Application files are writable by the runtime user" >&2
             exit 1
           fi
+
+      - name: Load-test smoke (k6, XS dataset)
+        # Seeds a tiny dataset (wiping the integration-test data) and runs every scenario endpoint
+        # for 30 s against the production image. Catches broken perf tooling and gross regressions.
+        run: |
+          pnpm --filter @forgestack/api perf:seed -- --scale XS --reset --sessions 20
+          docker run --rm --network host --user "$(id -u):$(id -g)" -v "$PWD/perf:/perf" \
+            -e BASE_URL=http://127.0.0.1:3001 -e APP_ORIGIN -e SESSIONS=/perf/.data/sessions.json \
+            grafana/k6:1.8.3 run --quiet /perf/scenarios/smoke.js
 
       - name: Container logs on failure
         if: failure()
