@@ -29,7 +29,12 @@ for run in $(seq 1 "$RUNS"); do
     psql_owner -q -c 'SELECT pg_stat_statements_reset()' > /dev/null
     docker compose exec -T redis sh -c \
       'redis-cli --no-auth-warning --user forgestack --pass "$REDIS_PASSWORD" CONFIG RESETSTAT' > /dev/null
-    docker stats --no-stream --format '{{.Name}} {{.CPUPerc}} {{.MemUsage}}' > "$dir/docker-before.txt"
+    # CPU and memory of every container, sampled every 15 s while k6 runs.
+    ( while true; do
+        docker stats --no-stream --format "$(date -u +%T) {{.Name}} {{.CPUPerc}} {{.MemUsage}}" >> "$dir/docker-stats.txt"
+        sleep 15
+      done ) &
+    sampler=$!
 
     docker run --rm --network host --user "$(id -u):$(id -g)" \
       -v "$PWD/perf:/perf" \
@@ -38,10 +43,10 @@ for run in $(seq 1 "$RUNS"); do
       "$K6_IMAGE" run --quiet --summary-export "/perf/out/$scenario/run-$run/summary.json" \
       "/perf/scenarios/$scenario.js" || echo "k6 exited with $? (thresholds); results kept" >&2
 
-    docker stats --no-stream --format '{{.Name}} {{.CPUPerc}} {{.MemUsage}}' > "$dir/docker-after.txt"
+    kill "$sampler" 2> /dev/null || true
     # Top statements of this run only (reset above). Query text truncated; no parameters are stored.
     psql_owner -A -F $'\t' -c "
-      SELECT calls, round(mean_exec_time::numeric, 3) AS mean_ms,
+      SELECT queryid, calls, round(mean_exec_time::numeric, 3) AS mean_ms,
              round(total_exec_time::numeric, 1) AS total_ms, rows,
              round(100.0 * shared_blks_hit / nullif(shared_blks_hit + shared_blks_read, 0), 1) AS hit_pct,
              left(regexp_replace(query, '\s+', ' ', 'g'), 160) AS query

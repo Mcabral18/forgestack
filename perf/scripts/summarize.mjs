@@ -107,7 +107,9 @@ for (const scenario of readdirSync(root, { withFileTypes: true })) {
       '| --- | --- | --- | --- | --- | --- |',
     );
     for (const line of rows.slice(1, 11)) {
-      const [calls, mean, total, rowCount, hit, query] = line.split('\t');
+      // Older records have no queryid column.
+      const cells = line.split('\t');
+      const [calls, mean, total, rowCount, hit, query] = cells.length > 6 ? cells.slice(1) : cells;
       out.push(
         `| ${calls} | ${mean} | ${total} | ${rowCount} | ${hit || '–'} | \`${(query ?? '').replaceAll('|', '\\|').replaceAll('`', "'")}\` |`,
       );
